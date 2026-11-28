@@ -17,7 +17,7 @@ import type { X402ChallengeBody, X402PaymentRequirement } from "../core/x402/typ
  * с защитным лимитом X402_MAX_USDC_PER_CALL.
  */
 
-const REMOTE_BASE_URL = (process.env.AGENTGUARD_URL || "https://agentguard.example.xyz").replace(/\/+$/, "");
+const REMOTE_BASE_URL = (process.env.AGENTGUARD_URL || "https://agentguard-x402-mcp.onrender.com").replace(/\/+$/, "");
 const CLIENT_PRIVATE_KEY = (process.env.X402_CLIENT_PRIVATE_KEY || "").trim();
 const MAX_USDC_PER_CALL = Number(process.env.X402_MAX_USDC_PER_CALL || "0.05");
 
@@ -77,8 +77,7 @@ async function signBaseEip3009(req: X402PaymentRequirement): Promise<string> {
 
   const payload = {
     x402Version: 2,
-    scheme: "exact",
-    network: req.network,
+    accepted: req,
     payload: {
       signature,
       authorization: {
@@ -129,7 +128,6 @@ async function callRemoteWithX402(path: string, method: "GET" | "POST", body?: u
     ...init,
     headers: {
       "Content-Type": "application/json",
-      "X-PAYMENT": paymentHeader,
       "PAYMENT-SIGNATURE": paymentHeader
     }
   });
@@ -140,7 +138,7 @@ async function callRemoteWithX402(path: string, method: "GET" | "POST", body?: u
 async function main(): Promise<void> {
   const server = new McpServer({
     name: "agentguard-mcp-bridge",
-    version: "1.0.0"
+    version: "1.1.0"
   });
 
   server.tool(
@@ -194,6 +192,54 @@ async function main(): Promise<void> {
     },
     async ({ tokens }) => {
       const data = await callRemoteWithX402("/v1/defi-guard/batch-scan", "POST", { tokens });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "quick_wallet_ping",
+    "FREE wallet pre-check for Base or Solana (balances and whale tier).",
+    {
+      chain: z.enum(["base", "solana"]),
+      walletAddress: z.string().min(10)
+    },
+    async ({ chain, walletAddress }) => {
+      const data = await callRemoteWithX402(
+        `/v1/wallet-guard/ping?chain=${encodeURIComponent(chain)}&walletAddress=${encodeURIComponent(walletAddress)}`,
+        "GET"
+      );
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "counterparty_wallet_profile",
+    "PAID ($0.010 USDC via x402). Counterparty KYW / whale profile and sanctions/phishing checks.",
+    {
+      chain: z.enum(["base", "solana"]),
+      walletAddress: z.string().min(10)
+    },
+    async ({ chain, walletAddress }) => {
+      const data = await callRemoteWithX402("/v1/wallet-guard/profile", "POST", {
+        chain,
+        walletAddress
+      });
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    }
+  );
+
+  server.tool(
+    "wallet_approvals_audit",
+    "PAID ($0.020 USDC via x402). Wallet risk profile and unlimited DEX allowance / SPL delegate audit.",
+    {
+      chain: z.enum(["base", "solana"]),
+      walletAddress: z.string().min(10)
+    },
+    async ({ chain, walletAddress }) => {
+      const data = await callRemoteWithX402("/v1/wallet-guard/approvals-audit", "POST", {
+        chain,
+        walletAddress
+      });
       return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
     }
   );

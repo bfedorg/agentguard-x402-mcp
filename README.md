@@ -30,7 +30,7 @@ No API keys, no SaaS accounts, no KYC friction. Agents call `quick_token_ping` o
       "command": "npx",
       "args": ["-y", "agentguard-x402-mcp"],
       "env": {
-        "AGENTGUARD_URL": "https://your-domain.xyz",
+        "AGENTGUARD_URL": "https://agentguard-x402-mcp.onrender.com",
         "X402_CLIENT_PRIVATE_KEY": "0x_optional_key_with_small_base_usdc_balance",
         "X402_MAX_USDC_PER_CALL": "0.05"
       }
