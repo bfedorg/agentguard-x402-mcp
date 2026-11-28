@@ -11,6 +11,7 @@ import { RpcPool } from "./core/rpc/pool.js";
 import { FactoryLedger } from "./core/storage/ledger.js";
 import { SelfHostedFacilitator } from "./core/x402/facilitator.js";
 import { createMcpX402Middleware, extractClientIp } from "./core/x402/middleware.js";
+import { buildLlmsTxt, buildOpenApiSpec, FAVICON_SVG } from "./core/x402/openapi.js";
 import type { X402PaymentPayload } from "./core/x402/types.js";
 import { createAdminRouter } from "./dashboard/adminRouter.js";
 import {
@@ -62,8 +63,27 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
     });
   });
 
-  // 2. Публичный манифест для каталогов x402scan, AgentKit и автоматического обнаружения агентами
-  app.get("/.well-known/x402", (_req: Request, res: Response) => {
+  // 2. Публичные документы обнаружения для x402scan, AgentCash и автономных агентов
+  app.get("/openapi.json", (req: Request, res: Response) => {
+    const hostHeader = req.get("host");
+    const isLocalConfig =
+      config.publicUrl.includes("localhost") ||
+      config.publicUrl.includes("127.0.0.1") ||
+      config.publicUrl.endsWith(":0");
+    const overrideOrigin =
+      isLocalConfig && hostHeader ? `${req.protocol}://${hostHeader}` : undefined;
+    res.json(buildOpenApiSpec(config, overrideOrigin));
+  });
+
+  app.get("/llms.txt", (_req: Request, res: Response) => {
+    res.type("text/plain; charset=utf-8").send(buildLlmsTxt(config));
+  });
+
+  app.get(["/favicon.ico", "/favicon.svg"], (_req: Request, res: Response) => {
+    res.type("image/svg+xml").send(FAVICON_SVG);
+  });
+
+  app.get(["/.well-known/x402", "/.well-known/x402.json"], (_req: Request, res: Response) => {
     res.json({
       x402Version: 2,
       name: "AgentGuard DeFi Pre-Trade Firewall",
@@ -79,6 +99,7 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
             verifyUrl: `${config.publicUrl}/facilitator/verify`,
             settleUrl: `${config.publicUrl}/facilitator/settle`
           },
+      openapiUrl: `${config.publicUrl}/openapi.json`,
       mcpEndpoint: `${config.publicUrl}/mcp`,
       resources: [
         {

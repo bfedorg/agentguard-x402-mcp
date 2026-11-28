@@ -211,12 +211,19 @@ export class SelfHostedFacilitator {
   }
 
   /**
-   * Формирует требования оплаты (массив accepts) для ответа HTTP 402 Payment Required.
+   * Формирует требования оплаты (массив accepts), корневой объект resource и extensions.bazaar
+   * для строгого соответствия x402 v2 и валидатору x402scan.
    */
-  public buildChallenge(policy: RoutePricingPolicy, errorMessage = "Payment required via x402"): {
+  public buildChallenge(
+    policy: RoutePricingPolicy,
+    errorMessage = "Payment required via x402",
+    overrideOrigin?: string
+  ): {
     body: X402ChallengeBody;
     paymentRequiredHeader: string;
   } {
+    const origin = (overrideOrigin || this.config.publicUrl).replace(/\/+$/, "");
+    const resourceUrl = `${origin}${policy.resourceId}`;
     const accepts: X402PaymentRequirement[] = [this.buildBaseRequirement(policy)];
 
     if (
@@ -226,13 +233,90 @@ export class SelfHostedFacilitator {
       accepts.push(this.buildSolanaRequirement(policy));
     }
 
+    const inputBodySchema = policy.inputSchema ?? {
+      type: "object",
+      properties: {
+        chain: { type: "string", enum: ["base", "solana"] },
+        tokenAddress: { type: "string" },
+        tradeAmountUsd: { type: "number" }
+      },
+      required: ["chain", "tokenAddress"]
+    };
+
+    const outputExampleSchema = policy.outputSchema ?? {
+      type: "object",
+      properties: {
+        x402Settlement: { type: "object" },
+        report: {
+          type: "object",
+          properties: {
+            verdict: { type: "string", enum: ["ALLOW", "WARN", "BLOCK"] },
+            riskScore: { type: "number" },
+            maxSafeTradeUsd: { type: "number" }
+          }
+        }
+      }
+    };
+
+    const sampleInput = policy.sampleBody ?? {
+      chain: "base",
+      tokenAddress: "0x532f27101965dd16442E59d40670FaF5eBB142E4",
+      tradeAmountUsd: 500
+    };
+
     const usePayAiMode = this.shouldUsePayAi("evm") && this.shouldUsePayAi("solana");
     const body: X402ChallengeBody = {
       x402Version: 2,
       error: errorMessage,
+      resource: {
+        url: resourceUrl,
+        description: policy.description,
+        mimeType: "application/json"
+      },
       accepts,
+      extensions: {
+        bazaar: {
+          info: {
+            input: {
+              type: "http",
+              method: "POST",
+              bodyType: "json",
+              body: sampleInput
+            },
+            output: {
+              type: "json",
+              example: outputExampleSchema
+            }
+          },
+          schema: {
+            $schema: "https://json-schema.org/draft/2020-12/schema",
+            type: "object",
+            properties: {
+              input: {
+                type: "object",
+                properties: {
+                  type: { type: "string", const: "http" },
+                  method: { type: "string", enum: ["POST"] },
+                  bodyType: { type: "string", enum: ["json"] },
+                  body: inputBodySchema
+                },
+                required: ["type", "method", "bodyType", "body"]
+              },
+              output: {
+                type: "object",
+                properties: {
+                  type: { type: "string", const: "json" },
+                  example: outputExampleSchema
+                },
+                required: ["type", "example"]
+              }
+            },
+            required: ["input", "output"]
+          }
+        }
+      },
       facilitator: {
-        url: usePayAiMode ? this.config.publicFacilitatorUrl : `${this.config.publicUrl}/facilitator`,
+        url: usePayAiMode ? this.config.publicFacilitatorUrl : `${origin}/facilitator`,
         mode: usePayAiMode ? "payai_free" : "self-hosted"
       }
     };

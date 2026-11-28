@@ -114,7 +114,23 @@ async function runE2E(): Promise<void> {
     const manifestJson = (await manifestRes.json()) as { x402Version: number; resources: unknown[] };
     assert.equal(manifestJson.x402Version, 2);
     assert.ok(manifestJson.resources.length >= 3);
-    console.log("✅ Шаг 1: /health и /.well-known/x402 прошли");
+
+    const openApiRes = await fetch(`${baseUrl}/openapi.json`);
+    assert.equal(openApiRes.status, 200, "GET /openapi.json должен вернуть 200");
+    const openApiJson = (await openApiRes.json()) as {
+      openapi: string;
+      info: { "x-guidance"?: string; contact?: { email?: string } };
+      paths: Record<string, Record<string, { security?: unknown[]; "x-payment-info"?: unknown }>>;
+    };
+    assert.equal(openApiJson.openapi, "3.1.0");
+    assert.ok(openApiJson.info["x-guidance"], "В OpenAPI обязателен info.x-guidance");
+    assert.deepEqual(openApiJson.paths["/v1/defi-guard/ping"]?.get?.security, []);
+    assert.ok(openApiJson.paths["/v1/defi-guard/audit"]?.post?.["x-payment-info"]);
+    assert.ok(openApiJson.paths["/v1/defi-guard/batch-scan"]?.post?.["x-payment-info"]);
+
+    const llmsRes = await fetch(`${baseUrl}/llms.txt`);
+    assert.equal(llmsRes.status, 200, "GET /llms.txt должен вернуть 200");
+    console.log("✅ Шаг 1: /health, /.well-known/x402, /openapi.json (3.1.0) и /llms.txt прошли");
 
     // 2. Подключение настоящего клиента @modelcontextprotocol/sdk к /mcp + listTools()
     const mcpClient = new Client({ name: "e2e-test-client", version: "1.0.0" });

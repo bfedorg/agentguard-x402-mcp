@@ -61,13 +61,56 @@ export function getDefiGuardPricingPolicies(config: AppConfig): Record<string, R
       resourceId: "/v1/defi-guard/audit",
       description:
         "Deep pre-trade security audit (Base ERC-20 / Solana SPL): honeypot & tax check, bytecode/authority inspection, top-holder concentration, AMM slippage & maxSafeTradeUsd.",
-      amountMicro: config.prices.deepAuditMicro
+      amountMicro: config.prices.deepAuditMicro,
+      sampleBody: {
+        chain: "base",
+        tokenAddress: "0x532f27101965dd16442E59d40670FaF5eBB142E4",
+        tradeAmountUsd: 500
+      },
+      inputSchema: {
+        type: "object",
+        properties: {
+          chain: { type: "string", enum: ["base", "solana"] },
+          tokenAddress: { type: "string", minLength: 10 },
+          tradeAmountUsd: { type: "number" }
+        },
+        required: ["chain", "tokenAddress"]
+      }
     },
     batch_pool_scan: {
       resourceId: "/v1/defi-guard/batch-scan",
       description:
         "Batch pre-trade audit for up to 10 Base or Solana tokens in a single atomic x402 call.",
-      amountMicro: config.prices.batchScanMicro
+      amountMicro: config.prices.batchScanMicro,
+      sampleBody: {
+        tokens: [
+          {
+            chain: "base",
+            tokenAddress: "0x532f27101965dd16442E59d40670FaF5eBB142E4",
+            tradeAmountUsd: 500
+          }
+        ]
+      },
+      inputSchema: {
+        type: "object",
+        properties: {
+          tokens: {
+            type: "array",
+            minItems: 1,
+            maxItems: 10,
+            items: {
+              type: "object",
+              properties: {
+                chain: { type: "string", enum: ["base", "solana"] },
+                tokenAddress: { type: "string", minLength: 10 },
+                tradeAmountUsd: { type: "number" }
+              },
+              required: ["chain", "tokenAddress"]
+            }
+          }
+        },
+        required: ["tokens"]
+      }
     }
   };
 }

@@ -18,7 +18,13 @@ export interface X402PaymentRequirement {
 export interface X402ChallengeBody {
   x402Version: 2;
   error: string;
+  resource: {
+    url: string;
+    description?: string;
+    mimeType?: string;
+  };
   accepts: X402PaymentRequirement[];
+  extensions?: Record<string, unknown>;
   facilitator?: {
     url: string;
     mode: "self-hosted" | "payai_free";
@@ -75,4 +81,7 @@ export interface RoutePricingPolicy {
   resourceId: string;
   description: string;
   amountMicro: number;
+  inputSchema?: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
+  sampleBody?: Record<string, unknown>;
 }
