@@ -16,11 +16,13 @@ import { createFactoryApp } from "../src/server.js";
 
 /**
  * Подписывает настоящую авторизацию EIP-3009 TransferWithAuthorization (Base Mainnet USDC)
- * для сквозной проверки криптографического конвейера x402.
+ * в формате x402 v1 (сеть `base`) или официальном формате x402 v2 SDK (`accepted` без верхнеуровневого `network`).
  */
 async function buildSignedEip3009Header(
   signer: ReturnType<typeof privateKeyToAccount>,
-  req: X402PaymentRequirement
+  challenge: X402ChallengeBody,
+  req: X402PaymentRequirement,
+  mode: "v1-alias" | "v2-sdk"
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const validAfter = BigInt(now - 30);
@@ -55,22 +57,30 @@ async function buildSignedEip3009Header(
     }
   });
 
-  const payload = {
-    x402Version: 2,
-    scheme: "exact",
-    network: req.network,
-    payload: {
-      signature,
-      authorization: {
-        from: signer.address,
-        to: req.payTo,
-        value: req.amount,
-        validAfter: validAfter.toString(),
-        validBefore: validBefore.toString(),
-        nonce
-      }
-    }
+  const authorization = {
+    from: signer.address,
+    to: req.payTo,
+    value: req.amount,
+    validAfter: validAfter.toString(),
+    validBefore: validBefore.toString(),
+    nonce
   };
+
+  const payload =
+    mode === "v1-alias"
+      ? {
+          x402Version: 1,
+          scheme: "exact",
+          network: "base",
+          payload: { signature, authorization }
+        }
+      : {
+          x402Version: 2,
+          accepted: req,
+          resource: challenge.resource,
+          extensions: challenge.extensions,
+          payload: { signature, authorization }
+        };
 
   return Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
 }
@@ -102,49 +112,67 @@ async function runE2E(): Promise<void> {
   console.log(`🧪 Тестовый сервер поднят: ${baseUrl}`);
 
   try {
-    // 1. Проверка /health и /.well-known/x402
+    // 1. Проверка /health, /.well-known/x402, /openapi.json, HTML-витрины и /llms.txt
     const healthRes = await fetch(`${baseUrl}/health`);
     assert.equal(healthRes.status, 200, "GET /health должен вернуть 200");
-    const healthJson = (await healthRes.json()) as { status: string; modules: string[] };
+    const healthJson = (await healthRes.json()) as { status: string; version: string; modules: string[] };
     assert.equal(healthJson.status, "ok");
+    assert.equal(healthJson.version, "1.1.0");
     assert.ok(healthJson.modules.includes("defi-guard"));
+    assert.ok(healthJson.modules.includes("wallet-guard"));
+
+    const homeHtmlRes = await fetch(`${baseUrl}/`, { headers: { Accept: "text/html" } });
+    assert.equal(homeHtmlRes.status, 200);
+    assert.ok((homeHtmlRes.headers.get("content-type") ?? "").includes("text/html"));
 
     const manifestRes = await fetch(`${baseUrl}/.well-known/x402`);
     assert.equal(manifestRes.status, 200, "GET /.well-known/x402 должен вернуть 200");
     const manifestJson = (await manifestRes.json()) as { x402Version: number; resources: unknown[] };
     assert.equal(manifestJson.x402Version, 2);
-    assert.ok(manifestJson.resources.length >= 3);
+    assert.equal(manifestJson.resources.length, 6);
 
     const openApiRes = await fetch(`${baseUrl}/openapi.json`);
     assert.equal(openApiRes.status, 200, "GET /openapi.json должен вернуть 200");
     const openApiJson = (await openApiRes.json()) as {
       openapi: string;
-      info: { "x-guidance"?: string; contact?: { email?: string } };
+      info: { version: string; "x-guidance"?: string; contact?: { email?: string } };
       paths: Record<string, Record<string, { security?: unknown[]; "x-payment-info"?: unknown }>>;
     };
     assert.equal(openApiJson.openapi, "3.1.0");
+    assert.equal(openApiJson.info.version, "1.1.0");
     assert.ok(openApiJson.info["x-guidance"], "В OpenAPI обязателен info.x-guidance");
     assert.deepEqual(openApiJson.paths["/v1/defi-guard/ping"]?.get?.security, []);
+    assert.deepEqual(openApiJson.paths["/v1/wallet-guard/ping"]?.get?.security, []);
     assert.ok(openApiJson.paths["/v1/defi-guard/audit"]?.post?.["x-payment-info"]);
     assert.ok(openApiJson.paths["/v1/defi-guard/batch-scan"]?.post?.["x-payment-info"]);
+    assert.ok(openApiJson.paths["/v1/wallet-guard/profile"]?.post?.["x-payment-info"]);
+    assert.ok(openApiJson.paths["/v1/wallet-guard/approvals-audit"]?.post?.["x-payment-info"]);
 
     const llmsRes = await fetch(`${baseUrl}/llms.txt`);
     assert.equal(llmsRes.status, 200, "GET /llms.txt должен вернуть 200");
-    console.log("✅ Шаг 1: /health, /.well-known/x402, /openapi.json (3.1.0) и /llms.txt прошли");
+    console.log("✅ Шаг 1: HTML-витрина, /health, /.well-known/x402, /openapi.json (6 маршрутов) и /llms.txt прошли");
 
     // 2. Подключение настоящего клиента @modelcontextprotocol/sdk к /mcp + listTools()
-    const mcpClient = new Client({ name: "e2e-test-client", version: "1.0.0" });
+    const mcpClient = new Client({ name: "e2e-test-client", version: "1.1.0" });
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
     await mcpClient.connect(transport);
 
     const toolsList = await mcpClient.listTools();
     const toolNames = toolsList.tools.map((t) => t.name);
-    assert.ok(toolNames.includes("quick_token_ping"), "В списке MCP должен быть quick_token_ping");
-    assert.ok(toolNames.includes("deep_pretrade_audit"), "В списке MCP должен быть deep_pretrade_audit");
-    assert.ok(toolNames.includes("batch_pool_scan"), "В списке MCP должен быть batch_pool_scan");
-    console.log(`✅ Шаг 2: Настоящий MCP-клиент получил инструменты: ${toolNames.join(", ")}`);
+    for (const expected of [
+      "quick_token_ping",
+      "deep_pretrade_audit",
+      "batch_pool_scan",
+      "quick_wallet_ping",
+      "counterparty_wallet_profile",
+      "wallet_approvals_audit"
+    ]) {
+      assert.ok(toolNames.includes(expected), `В списке MCP должен быть ${expected}`);
+    }
+    assert.equal(toolNames.length, 6, "Ожидалось ровно 6 MCP-инструментов");
+    console.log(`✅ Шаг 2: Настоящий MCP-клиент получил все 6 инструментов: ${toolNames.join(", ")}`);
 
-    // 3. Живые ончейн-проверки quick_token_ping на Base (BRETT) и Solana (BONK)
+    // 3. Живые ончейн-проверки quick_token_ping (BRETT, BONK) и quick_wallet_ping (Base)
     const basePingRes = await mcpClient.callTool({
       name: "quick_token_ping",
       arguments: {
@@ -171,9 +199,28 @@ async function runE2E(): Promise<void> {
     assert.ok(solParsed.totalLiquidityUsd >= 0);
     console.log(`✅ Шаг 3b: Живой Solana RPC/DexScreener скан BONK: symbol=${solParsed.symbol}, ликвидность=$${solParsed.totalLiquidityUsd}`);
 
+    const walletPingRes = await mcpClient.callTool({
+      name: "quick_wallet_ping",
+      arguments: {
+        chain: "base",
+        walletAddress: "0x4200000000000000000000000000000000000006"
+      }
+    });
+    const walletText = (walletPingRes.content as Array<{ type: string; text: string }>)[0]?.text ?? "{}";
+    const walletParsed = JSON.parse(walletText) as {
+      chain: string;
+      whaleTier: string;
+      estimatedPortfolioUsd: number;
+      isSmartContract: boolean;
+    };
+    assert.equal(walletParsed.chain, "base");
+    assert.equal(walletParsed.isSmartContract, true);
+    assert.ok(walletParsed.estimatedPortfolioUsd >= 0);
+    console.log(`✅ Шаг 3c: Живой Base RPC скан кошелька (Модуль №2): tier=${walletParsed.whaleTier}, usd=$${walletParsed.estimatedPortfolioUsd}`);
+
     await mcpClient.close();
 
-    // 4. Проверка HTTP 402 на платном REST /v1/defi-guard/audit и на платном MCP deep_pretrade_audit
+    // 4. Проверка HTTP 402 на платных маршрутах и на платном MCP deep_pretrade_audit
     const unpaidRestRes = await fetch(`${baseUrl}/v1/defi-guard/audit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -189,6 +236,18 @@ async function runE2E(): Promise<void> {
     assert.equal(challenge.x402Version, 2);
     assert.equal(challenge.accepts[0]?.network, "eip155:8453");
     assert.equal(challenge.accepts[0]?.amount, "15000");
+
+    const unpaidWalletRes = await fetch(`${baseUrl}/v1/wallet-guard/profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chain: "base",
+        walletAddress: "0x4200000000000000000000000000000000000006"
+      })
+    });
+    assert.equal(unpaidWalletRes.status, 402, "Неоплаченный /wallet-guard/profile обязан вернуть HTTP 402");
+    const walletChallenge = (await unpaidWalletRes.json()) as X402ChallengeBody;
+    assert.equal(walletChallenge.accepts[0]?.amount, "10000");
 
     const unpaidMcpRes = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
@@ -211,16 +270,16 @@ async function runE2E(): Promise<void> {
       })
     });
     assert.equal(unpaidMcpRes.status, 402, "Неоплаченный MCP tools/call deep_pretrade_audit обязан вернуть HTTP 402");
-    console.log("✅ Шаг 4: И REST, и платный MCP без оплаты вернули строгий HTTP 402 + Payment-Required");
+    console.log("✅ Шаг 4: REST (оба модуля) и платный MCP без оплаты вернули строгий HTTP 402 + Payment-Required");
 
-    // 5. Криптографическая подпись EIP-3009 и повторный платный запрос + блокировка replay-атаки
-    const xPaymentHeader = await buildSignedEip3009Header(buyerAccount, challenge.accepts[0]);
+    // 5a. Криптографическая подпись EIP-3009 в формате x402 v1 (`X-PAYMENT` + алиас `"network": "base"`)
+    const xPaymentV1Header = await buildSignedEip3009Header(buyerAccount, challenge, challenge.accepts[0], "v1-alias");
 
-    const paidRestRes = await fetch(`${baseUrl}/v1/defi-guard/audit`, {
+    const paidRestV1Res = await fetch(`${baseUrl}/v1/defi-guard/audit`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-PAYMENT": xPaymentHeader
+        "X-PAYMENT": xPaymentV1Header
       },
       body: JSON.stringify({
         chain: "base",
@@ -228,8 +287,9 @@ async function runE2E(): Promise<void> {
         tradeAmountUsd: 1000
       })
     });
-    assert.equal(paidRestRes.status, 200, "Оплаченный с валидной подписью EIP-3009 запрос должен вернуть 200 OK");
-    const paidJson = (await paidRestRes.json()) as {
+    assert.equal(paidRestV1Res.status, 200, "Оплаченный в формате x402 v1 запрос должен вернуть 200 OK");
+    assert.ok(paidRestV1Res.headers.get("x-payment-response"), "Обязателен заголовок X-Payment-Response");
+    const paidJson = (await paidRestV1Res.json()) as {
       x402Settlement: { valid: boolean; settled: boolean; payer: string };
       report: { verdict: string; symbol: string; riskScore: number; maxSafeTradeUsd: number };
     };
@@ -238,15 +298,45 @@ async function runE2E(): Promise<void> {
     assert.equal(paidJson.x402Settlement.payer.toLowerCase(), buyerAccount.address.toLowerCase());
     assert.equal(paidJson.report.verdict, "ALLOW");
     console.log(
-      `✅ Шаг 5a: Реальная EIP-3009 подпись прошла! Токен=${paidJson.report.symbol}, вердикт=${paidJson.report.verdict}, maxSafeTradeUsd=$${paidJson.report.maxSafeTradeUsd}`
+      `✅ Шаг 5a: Формат x402 v1 (X-PAYMENT + network="base") прошёл! Токен=${paidJson.report.symbol}, вердикт=${paidJson.report.verdict}`
     );
 
-    // Попытка повторного использования того же nonce (replay) обязана быть заблокирована
+    // 5b. Криптографическая подпись в официальном формате x402 v2 SDK (`PAYMENT-SIGNATURE` + `accepted` без верхнего `network`)
+    const paymentV2Header = await buildSignedEip3009Header(
+      buyerAccount,
+      walletChallenge,
+      walletChallenge.accepts[0],
+      "v2-sdk"
+    );
+    const paidWalletV2Res = await fetch(`${baseUrl}/v1/wallet-guard/profile`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "PAYMENT-SIGNATURE": paymentV2Header
+      },
+      body: JSON.stringify({
+        chain: "base",
+        walletAddress: "0x4200000000000000000000000000000000000006"
+      })
+    });
+    assert.equal(paidWalletV2Res.status, 200, "Оплаченный в формате x402 v2 SDK запрос должен вернуть 200 OK");
+    assert.ok(paidWalletV2Res.headers.get("payment-response"), "Обязателен заголовок Payment-Response");
+    const paidWalletJson = (await paidWalletV2Res.json()) as {
+      x402Settlement: { valid: boolean; settled: boolean };
+      report: { chain: string; verdict: string; whaleTier: string };
+    };
+    assert.equal(paidWalletJson.x402Settlement.settled, true);
+    assert.equal(paidWalletJson.report.chain, "base");
+    console.log(
+      `✅ Шаг 5b: Официальный формат x402 v2 (PAYMENT-SIGNATURE + accepted) прошёл! Кошелёк=${paidWalletJson.report.whaleTier}, вердикт=${paidWalletJson.report.verdict}`
+    );
+
+    // 5c. Попытка повторного использования того же nonce (replay) обязана быть заблокирована
     const replayRes = await fetch(`${baseUrl}/v1/defi-guard/audit`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-PAYMENT": xPaymentHeader
+        "X-PAYMENT": xPaymentV1Header
       },
       body: JSON.stringify({
         chain: "base",
@@ -255,9 +345,9 @@ async function runE2E(): Promise<void> {
       })
     });
     assert.equal(replayRes.status, 402, "Повторное использование того же nonce (replay) должно отклоняться 402");
-    console.log("✅ Шаг 5b: Replay-атака с тем же nonce успешно заблокирована");
+    console.log("✅ Шаг 5c: Replay-атака с тем же nonce успешно заблокирована");
 
-    // 6. Проверка админского API статистики и встроенного тестера токенов
+    // 6. Проверка админского API статистики (оба модуля: $0.015 + $0.010 = $0.025 USDC)
     const statsRes = await fetch(`${baseUrl}/admin/api/stats?token=${encodeURIComponent(adminToken)}`);
     assert.equal(statsRes.status, 200);
     const statsJson = (await statsRes.json()) as {
@@ -266,9 +356,9 @@ async function runE2E(): Promise<void> {
         stats: { totalPaidCalls: number; totalReplayBlocked: number; totalFreePings: number };
       };
     };
-    assert.equal(statsJson.ledger.stats.totalPaidCalls, 1);
+    assert.equal(statsJson.ledger.stats.totalPaidCalls, 2);
     assert.equal(statsJson.ledger.stats.totalReplayBlocked, 1);
-    assert.ok(statsJson.ledger.totalRevenueUsdc >= 0.015);
+    assert.ok(statsJson.ledger.totalRevenueUsdc >= 0.025);
     console.log(
       `✅ Шаг 6: Админка отразила доход $${statsJson.ledger.totalRevenueUsdc} USDC, paidCalls=${statsJson.ledger.stats.totalPaidCalls}, replayBlocked=${statsJson.ledger.stats.totalReplayBlocked}`
     );

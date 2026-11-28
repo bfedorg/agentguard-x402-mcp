@@ -174,6 +174,34 @@ async function main(): Promise<void> {
     { sha: commitRes.sha }
   );
 
+  // Проставляем SEO-метаданные и темы репозитория для индексации в GitHub и MCP-каталогах
+  try {
+    await ghRequest(token, `/repos/${owner}/${repoName}`, "PATCH", {
+      homepage: "https://agentguard-x402-mcp.onrender.com",
+      description: "AgentGuard DeFi & Wallet Security Suite — MCP + x402 (USDC on Base & Solana)"
+    });
+    await ghRequest(token, `/repos/${owner}/${repoName}/topics`, "PUT", {
+      names: [
+        "mcp",
+        "mcp-server",
+        "model-context-protocol",
+        "x402",
+        "defi",
+        "base",
+        "solana",
+        "usdc",
+        "ai-agents",
+        "web3-security"
+      ]
+    });
+    console.log("🏷️ Проставлены homepage, описание и 10 SEO-тем репозитория.");
+  } catch (metaErr) {
+    console.warn(
+      "⚠️ Не удалось обновить темы репозитория (возможно, не хватает прав у токена):",
+      metaErr instanceof Error ? metaErr.message : String(metaErr)
+    );
+  }
+
   console.log(`✅ Успешно опубликовано: https://github.com/${owner}/${repoName}`);
 }
 

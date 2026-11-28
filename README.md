@@ -1,15 +1,15 @@
-# AgentGuard — DeFi Pre-Trade Firewall (MCP + x402)
+# AgentGuard — DeFi & Wallet Security Suite (MCP + x402)
 
-**Autonomous token security, honeypot, authority & liquidity firewall for AI trading agents on Base and Solana — monetized natively via the `x402` HTTP 402 USDC protocol.**
+**Autonomous pre-trade token security, honeypot scanner, counterparty KYW wallet intelligence, and DEX allowance firewall for AI trading agents on Base and Solana — monetized natively via the `x402` HTTP 402 USDC protocol.**
 
-No API keys, no SaaS accounts, no KYC friction. Agents call `quick_token_ping` for free to test connectivity and upgrade seamlessly to `deep_pretrade_audit` (`$0.015 USDC`) or `batch_pool_scan` (`$0.05 USDC`) via `x402` (`Base EIP-3009` or `Solana SPL USDC`).
+No API keys, no SaaS accounts, no KYC friction. Agents call `quick_token_ping` or `quick_wallet_ping` for free to test connectivity and upgrade seamlessly to paid security audits via `x402` (`Base EIP-3009` or `Solana SPL USDC`).
 
 ## Why Trading Agents Use AgentGuard
-- **Base (`eip155:8453`)**: On-chain bytecode selector analysis (`mint`, `blacklist`, `pause`, `setFee`), EIP-1967/EIP-1167 proxy detection, ownership renouncement check, honeypot/tax simulation, AMM price impact & `maxSafeTradeUsd` sizing.
-- **Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`)**: Direct mint account inspection (`mintAuthority`, `freezeAuthority`), top-1/5/10 holder concentration via `getTokenLargestAccounts`, Token-2022 transferability check, and DEX pool depth.
+- **Module 1 — DeFi Guard (`Base` & `Solana`)**: On-chain bytecode selector analysis (`mint`, `blacklist`, `pause`, `setFee`), EIP-1967/EIP-1167 proxy detection, ownership renouncement check, honeypot/tax simulation, AMM price impact, mint/freeze authority inspection, holder concentration, and `maxSafeTradeUsd` sizing.
+- **Module 2 — WalletGuard (`Base` & `Solana`)**: Counterparty & whale wallet profiling (`SHRIMP`..`WHALE` tiering), ETH/SOL & USDC balance verification, GoPlus sanctions/phishing/drainer checks, plus unlimited ERC-20 DEX allowance scanning (`Uniswap Permit2`, `Universal Router`, `Aerodrome`, `1inch`, `0x`, SPL delegates).
 - **Dual Transport**:
   - **Streamable HTTP MCP**: `POST /mcp` (for autonomous agents, LangGraph, ElizaOS, AgentKit).
-  - **Direct x402 REST**: `GET /v1/defi-guard/ping`, `POST /v1/defi-guard/audit`, `POST /v1/defi-guard/batch-scan`.
+  - **Direct x402 REST**: `/v1/defi-guard/*` and `/v1/wallet-guard/*` (`OpenAPI 3.1.0` at `/openapi.json`).
   - **Local `npx` Stdio Bridge**: `npx agentguard-x402-mcp` (for Cursor & Claude Desktop with optional local `EIP-3009` auto-signing).
 
 ## Pricing (x402 v2)
@@ -18,6 +18,9 @@ No API keys, no SaaS accounts, no KYC friction. Agents call `quick_token_ping` f
 | `quick_token_ping` (`GET /v1/defi-guard/ping`) | **Free** (5/day per IP) | Token metadata, DEX liquidity USD, price & OK/CAUTION/DANGER pre-check |
 | `deep_pretrade_audit` (`POST /v1/defi-guard/audit`) | **$0.015 USDC** | Full contract/authority audit, honeypot/tax check, holder concentration & `maxSafeTradeUsd` |
 | `batch_pool_scan` (`POST /v1/defi-guard/batch-scan`) | **$0.050 USDC** | Parallel audit of up to 10 Base/Solana tokens in one atomic x402 call |
+| `quick_wallet_ping` (`GET /v1/wallet-guard/ping`) | **Free** (5/day per IP) | Wallet ETH/SOL & USDC balances, portfolio USD & whale tier pre-check |
+| `counterparty_wallet_profile` (`POST /v1/wallet-guard/profile`) | **$0.010 USDC** | Counterparty KYW intelligence, GoPlus sanctions/phishing checks & risk verdict |
+| `wallet_approvals_audit` (`POST /v1/wallet-guard/approvals-audit`) | **$0.020 USDC** | Full counterparty profile + unlimited DEX allowance & SPL delegate audit |
 
 ## Quick Start for Cursor / Claude Desktop
 ```json

@@ -40,10 +40,19 @@ export interface EvmAuthorizationPayload {
   nonce: `0x${string}`;
 }
 
+export interface X402ResourceDescriptor {
+  url: string;
+  description?: string;
+  mimeType?: string;
+}
+
 export interface EvmExactPaymentPayload {
   x402Version: number;
   scheme: "exact";
   network: string;
+  accepted?: X402PaymentRequirement;
+  resource?: X402ResourceDescriptor;
+  extensions?: Record<string, unknown>;
   payload: {
     signature: `0x${string}`;
     authorization: EvmAuthorizationPayload;
@@ -54,6 +63,9 @@ export interface SolanaExactPaymentPayload {
   x402Version: number;
   scheme: "exact";
   network: string;
+  accepted?: X402PaymentRequirement;
+  resource?: X402ResourceDescriptor;
+  extensions?: Record<string, unknown>;
   payload: {
     /** Сериализованная в base64 частично или полностью подписанная транзакция SPL USDC */
     transaction: string;

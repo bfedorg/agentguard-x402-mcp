@@ -14,7 +14,6 @@ export const CHAIN_CONSTANTS = {
     defaultRpcs: [
       "https://mainnet.base.org",
       "https://base-rpc.publicnode.com",
-      "https://1rpc.io/base",
       "https://base.drpc.org"
     ]
   },
@@ -63,6 +62,8 @@ const envSchema = z.object({
   DOMAIN: z.string().default("localhost"),
   PRICE_DEEP_AUDIT_MICRO: z.coerce.number().int().positive().default(15000),
   PRICE_BATCH_SCAN_MICRO: z.coerce.number().int().positive().default(50000),
+  PRICE_WALLET_PROFILE_MICRO: z.coerce.number().int().positive().default(10000),
+  PRICE_APPROVALS_AUDIT_MICRO: z.coerce.number().int().positive().default(20000),
   FREE_PING_DAILY_LIMIT: z.coerce.number().int().positive().default(5),
   MIN_GAS_ALERT_ETH: z.coerce.number().nonnegative().default(0.0002),
   MIN_GAS_ALERT_SOL: z.coerce.number().nonnegative().default(0.005),
@@ -88,6 +89,8 @@ export interface AppConfig {
   prices: {
     deepAuditMicro: number;
     batchScanMicro: number;
+    walletProfileMicro: number;
+    approvalsAuditMicro: number;
   };
   freePingDailyLimit: number;
   gasAlertThresholds: {
@@ -149,7 +152,9 @@ export function loadConfig(overrides?: Partial<Record<string, string>>): AppConf
     domain: parsed.DOMAIN,
     prices: {
       deepAuditMicro: parsed.PRICE_DEEP_AUDIT_MICRO,
-      batchScanMicro: parsed.PRICE_BATCH_SCAN_MICRO
+      batchScanMicro: parsed.PRICE_BATCH_SCAN_MICRO,
+      walletProfileMicro: parsed.PRICE_WALLET_PROFILE_MICRO,
+      approvalsAuditMicro: parsed.PRICE_APPROVALS_AUDIT_MICRO
     },
     freePingDailyLimit: parsed.FREE_PING_DAILY_LIMIT,
     gasAlertThresholds: {

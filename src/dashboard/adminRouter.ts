@@ -67,7 +67,9 @@ export function createAdminRouter(params: {
       merchantSolanaAddress: config.merchantSolanaAddress,
       pricesUsdc: {
         deepAudit: config.prices.deepAuditMicro / 1_000_000,
-        batchScan: config.prices.batchScanMicro / 1_000_000
+        batchScan: config.prices.batchScanMicro / 1_000_000,
+        walletProfile: config.prices.walletProfileMicro / 1_000_000,
+        approvalsAudit: config.prices.approvalsAuditMicro / 1_000_000
       },
       ledger: ledger.getSnapshot(),
       gasStatus,
@@ -237,10 +239,9 @@ export function createAdminRouter(params: {
       <h3 style="margin-top:0">💳 Кошельки приёма выручки (Cold)</h3>
       <div class="sub"><b>Base (EVM):</b> ${escapeHtml(config.merchantEvmAddress)}</div>
       <div class="sub" style="margin-top:8px"><b>Solana:</b> ${escapeHtml(config.merchantSolanaAddress)}</div>
-      <h3 style="margin-top:18px;margin-bottom:8px">⚡ Тарифы x402</h3>
-      <div class="sub">• <code>quick_token_ping</code>: Бесплатно (${config.freePingDailyLimit}/день на IP)</div>
-      <div class="sub">• <code>deep_pretrade_audit</code>: $${(config.prices.deepAuditMicro / 1_000_000).toFixed(3)} USDC</div>
-      <div class="sub">• <code>batch_pool_scan</code>: $${(config.prices.batchScanMicro / 1_000_000).toFixed(3)} USDC</div>
+      <h3 style="margin-top:18px;margin-bottom:8px">⚡ Тарифы x402 (6 инструментов)</h3>
+      <div class="sub">• <b>Модуль №1 (DeFi Guard):</b> <code>quick_token_ping</code> (0 ₽) · <code>deep_pretrade_audit</code> ($${(config.prices.deepAuditMicro / 1_000_000).toFixed(3)}) · <code>batch_pool_scan</code> ($${(config.prices.batchScanMicro / 1_000_000).toFixed(3)})</div>
+      <div class="sub" style="margin-top:6px">• <b>Модуль №2 (WalletGuard):</b> <code>quick_wallet_ping</code> (0 ₽) · <code>counterparty_wallet_profile</code> ($${(config.prices.walletProfileMicro / 1_000_000).toFixed(3)}) · <code>wallet_approvals_audit</code> ($${(config.prices.approvalsAuditMicro / 1_000_000).toFixed(3)})</div>
     </div>
   </div>
 
@@ -295,11 +296,17 @@ export function createAdminRouter(params: {
       document.getElementById('freePings').textContent = data.ledger.stats.totalFreePings;
 
       const g = data.gasStatus;
-      const evmTxt = g.evm.configured ? (g.evm.balanceEth + ' ETH' + (g.evm.lowGas ? ' ⚠️' : ' ✅')) : 'не задан';
-      const solTxt = g.solana.configured ? (g.solana.balanceSol + ' SOL' + (g.solana.lowGas ? ' ⚠️' : ' ✅')) : 'не задан';
-      document.getElementById('gasSummary').textContent = 'Base: ' + evmTxt + ' | Sol: ' + solTxt;
-      document.getElementById('gasAddrs').textContent =
-        'EVM релейер: ' + (g.evm.address || '—') + ' | Sol релейер: ' + (g.solana.address || '—');
+      if (data.settlementMode === 'payai_free') {
+        document.getElementById('gasSummary').textContent = 'PayAI Free (газ 0 ₽, спонсор активен ✅)';
+        document.getElementById('gasAddrs').textContent =
+          'Газ Base и Solana оплачивает бесплатный узел PayAI Network (до 1 000 tx/мес)';
+      } else {
+        const evmTxt = g.evm.configured ? (g.evm.balanceEth + ' ETH' + (g.evm.lowGas ? ' ⚠️' : ' ✅')) : 'не задан';
+        const solTxt = g.solana.configured ? (g.solana.balanceSol + ' SOL' + (g.solana.lowGas ? ' ⚠️' : ' ✅')) : 'не задан';
+        document.getElementById('gasSummary').textContent = 'Base: ' + evmTxt + ' | Sol: ' + solTxt;
+        document.getElementById('gasAddrs').textContent =
+          'EVM релейер: ' + (g.evm.address || '—') + ' | Sol релейер: ' + (g.solana.address || '—');
+      }
 
       const rpcBody = document.getElementById('rpcTable');
       rpcBody.innerHTML = data.rpcHealth.map(n =>

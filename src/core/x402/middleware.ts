@@ -50,6 +50,28 @@ function send402(
 }
 
 /**
+ * Прикрепляет квитанцию об успешном расчёте в форматах x402 v2 (`Payment-Response`) и v1 (`X-Payment-Response`).
+ */
+function attachPaymentResponseHeaders(
+  res: Response,
+  settlement: SettlementResult,
+  fallbackNetwork: string
+): void {
+  if (!settlement.txHash) return;
+  const receiptB64 = Buffer.from(
+    JSON.stringify({
+      success: true,
+      transaction: settlement.txHash,
+      network: settlement.network ?? fallbackNetwork,
+      payer: settlement.payer
+    }),
+    "utf8"
+  ).toString("base64");
+  res.setHeader("Payment-Response", receiptB64);
+  res.setHeader("X-Payment-Response", receiptB64);
+}
+
+/**
  * Middleware для защиты прямых REST-эндпоинтов через x402.
  */
 export function createRestX402Middleware(params: {
@@ -97,20 +119,7 @@ export function createRestX402Middleware(params: {
       txHash: settlement.txHash
     });
 
-    if (settlement.txHash) {
-      res.setHeader(
-        "Payment-Response",
-        Buffer.from(
-          JSON.stringify({
-            success: true,
-            transaction: settlement.txHash,
-            network: settlement.network ?? decoded.network,
-            payer: settlement.payer
-          }),
-          "utf8"
-        ).toString("base64")
-      );
-    }
+    attachPaymentResponseHeaders(res, settlement, decoded.network);
 
     void telegram.notifyPaymentReceived({
       tool: policy.resourceId,
@@ -216,23 +225,15 @@ export function createMcpX402Middleware(params: {
       payer: settlement.payer ?? "unknown",
       txHash: settlement.txHash,
       chainTarget: typeof args.chain === "string" ? args.chain : undefined,
-      tokenAddress: typeof args.tokenAddress === "string" ? args.tokenAddress : undefined
+      tokenAddress:
+        typeof args.tokenAddress === "string"
+          ? args.tokenAddress
+          : typeof args.walletAddress === "string"
+            ? args.walletAddress
+            : undefined
     });
 
-    if (settlement.txHash) {
-      res.setHeader(
-        "Payment-Response",
-        Buffer.from(
-          JSON.stringify({
-            success: true,
-            transaction: settlement.txHash,
-            network: settlement.network ?? decoded.network,
-            payer: settlement.payer
-          }),
-          "utf8"
-        ).toString("base64")
-      );
-    }
+    attachPaymentResponseHeaders(res, settlement, decoded.network);
 
     void telegram.notifyPaymentReceived({
       tool: toolName,

@@ -17,16 +17,18 @@ export function buildOpenApiSpec(config: AppConfig, overrideServerUrl?: string):
   const serverUrl = (overrideServerUrl || config.publicUrl).replace(/\/+$/, "");
   const deepAuditUsd = (config.prices.deepAuditMicro / 1_000_000).toFixed(6);
   const batchScanUsd = (config.prices.batchScanMicro / 1_000_000).toFixed(6);
+  const walletProfileUsd = (config.prices.walletProfileMicro / 1_000_000).toFixed(6);
+  const approvalsAuditUsd = (config.prices.approvalsAuditMicro / 1_000_000).toFixed(6);
 
   return {
     openapi: "3.1.0",
     info: {
-      title: "AgentGuard DeFi Pre-Trade Firewall",
-      version: "1.0.0",
+      title: "AgentGuard DeFi & Wallet Security Suite",
+      version: "1.1.0",
       description:
-        "Autonomous pre-trade token security, honeypot simulation, authority, holder concentration, and DEX liquidity firewall for Base and Solana AI trading agents.",
+        "Autonomous pre-trade token security, honeypot simulation, counterparty KYW wallet intelligence, and unlimited DEX approval firewall for Base and Solana AI agents.",
       "x-guidance":
-        "Use GET /v1/defi-guard/ping (free, rate-limited) for a quick DEX liquidity and status check on Base or Solana tokens. Before executing a swap or allocating capital, call POST /v1/defi-guard/audit ($0.015 USDC via x402) with { chain, tokenAddress, tradeAmountUsd } to receive bytecode selector analysis, mint/freeze authority status, top-10 holder concentration, AMM price impact, deterministic ALLOW/WARN/BLOCK verdict, and maxSafeTradeUsd. Use POST /v1/defi-guard/batch-scan ($0.050 USDC) for up to 10 tokens in parallel. Streamable HTTP MCP endpoint is available at /mcp.",
+        "Use GET /v1/defi-guard/ping or GET /v1/wallet-guard/ping (free, rate-limited) for quick Base/Solana token or wallet checks. Before executing a swap or OTC transfer, call POST /v1/defi-guard/audit ($0.015 USDC), POST /v1/defi-guard/batch-scan ($0.050 USDC), POST /v1/wallet-guard/profile ($0.010 USDC), or POST /v1/wallet-guard/approvals-audit ($0.020 USDC) via x402. Streamable HTTP MCP endpoint is available at /mcp.",
       contact: {
         email: "bafed79@gmail.com"
       }
@@ -247,6 +249,145 @@ export function buildOpenApiSpec(config: AppConfig, overrideServerUrl?: string):
             }
           }
         }
+      },
+      "/v1/wallet-guard/ping": {
+        get: {
+          operationId: "quickWalletPing",
+          summary: "Free quick wallet balance & whale tier pre-check (Base / Solana)",
+          tags: ["Wallet Security"],
+          security: [],
+          parameters: [
+            {
+              name: "chain",
+              in: "query",
+              required: true,
+              description: "Target blockchain network ('base' or 'solana')",
+              schema: {
+                type: "string",
+                enum: ["base", "solana"],
+                default: "base"
+              }
+            },
+            {
+              name: "walletAddress",
+              in: "query",
+              required: true,
+              description: "Wallet address on Base (0x...) or Solana (base58)",
+              schema: {
+                type: "string",
+                default: "0x4200000000000000000000000000000000000006"
+              }
+            }
+          ],
+          responses: {
+            "200": {
+              description: "Quick wallet balance, whale tier and safety status",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      chain: { type: "string", enum: ["base", "solana"] },
+                      walletAddress: { type: "string" },
+                      whaleTier: { type: "string", enum: ["SHRIMP", "DOLPHIN", "SHARK", "WHALE"] },
+                      estimatedPortfolioUsd: { type: "number" },
+                      quickStatus: { type: "string", enum: ["OK", "CAUTION", "DANGER"] },
+                      scannedAt: { type: "string" }
+                    },
+                    required: ["chain", "walletAddress", "whaleTier", "estimatedPortfolioUsd", "quickStatus"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/wallet-guard/profile": buildWalletPostOp(
+        "counterpartyWalletProfile",
+        "Counterparty wallet risk & whale profile ($0.010 USDC)",
+        walletProfileUsd
+      ),
+      "/v1/wallet-guard/approvals-audit": buildWalletPostOp(
+        "walletApprovalsAudit",
+        "Deep wallet risk + unlimited DEX approvals audit ($0.020 USDC)",
+        approvalsAuditUsd
+      )
+    }
+  };
+}
+
+function buildWalletPostOp(operationId: string, summary: string, amountUsd: string): Record<string, unknown> {
+  return {
+    post: {
+      operationId,
+      summary,
+      tags: ["Wallet Security"],
+      security: [],
+      "x-payment-info": {
+        price: {
+          mode: "fixed",
+          currency: "USD",
+          amount: amountUsd
+        },
+        protocols: [{ x402: {} }]
+      },
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              properties: {
+                chain: {
+                  type: "string",
+                  enum: ["base", "solana"],
+                  default: "base",
+                  description: "Target blockchain network: 'base' or 'solana'"
+                },
+                walletAddress: {
+                  type: "string",
+                  minLength: 10,
+                  default: "0x4200000000000000000000000000000000000006",
+                  description: "Counterparty wallet address on Base (0x...) or Solana (base58)"
+                }
+              },
+              required: ["chain", "walletAddress"]
+            }
+          }
+        }
+      },
+      responses: {
+        "200": {
+          description: "Wallet security intelligence and SAFE/CAUTION/HIGH_RISK verdict",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  x402Settlement: { type: "object" },
+                  report: {
+                    type: "object",
+                    properties: {
+                      chain: { type: "string" },
+                      walletAddress: { type: "string" },
+                      verdict: { type: "string", enum: ["SAFE", "CAUTION", "HIGH_RISK"] },
+                      riskScore: { type: "number" },
+                      whaleTier: { type: "string", enum: ["SHRIMP", "DOLPHIN", "SHARK", "WHALE"] },
+                      estimatedPortfolioUsd: { type: "number" },
+                      unlimitedApprovalsCount: { type: "number" },
+                      llmSummary: { type: "string" }
+                    },
+                    required: ["chain", "walletAddress", "verdict", "riskScore", "whaleTier"]
+                  }
+                },
+                required: ["report"]
+              }
+            }
+          }
+        },
+        "402": {
+          description: "Payment Required — x402 v2 payment challenge returned in body and Payment-Required header"
+        }
       }
     }
   };
@@ -257,17 +398,20 @@ export function buildOpenApiSpec(config: AppConfig, overrideServerUrl?: string):
  */
 export function buildLlmsTxt(config: AppConfig): string {
   return [
-    "# AgentGuard DeFi Pre-Trade Firewall (Base & Solana)",
+    "# AgentGuard DeFi & Wallet Security Suite (Base & Solana)",
     "",
-    "> Autonomous pre-trade token security, honeypot check, authority inspection, holder concentration, and liquidity firewall monetized natively with USDC via x402.",
+    "> Autonomous pre-trade token security, honeypot check, counterparty wallet risk profiling, and unlimited DEX approval audit monetized natively with USDC via x402.",
     "",
     "## Endpoints",
     `- OpenAPI Spec: ${config.publicUrl}/openapi.json`,
     `- x402 Manifest: ${config.publicUrl}/.well-known/x402`,
     `- MCP Streamable HTTP: ${config.publicUrl}/mcp`,
-    `- Free Quick Ping: GET ${config.publicUrl}/v1/defi-guard/ping?chain=base&tokenAddress=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`,
-    `- Paid Deep Audit ($0.015 USDC): POST ${config.publicUrl}/v1/defi-guard/audit`,
-    `- Paid Batch Scan ($0.050 USDC): POST ${config.publicUrl}/v1/defi-guard/batch-scan`,
+    `- Free Token Ping: GET ${config.publicUrl}/v1/defi-guard/ping?chain=base&tokenAddress=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`,
+    `- Paid Token Deep Audit ($0.015 USDC): POST ${config.publicUrl}/v1/defi-guard/audit`,
+    `- Paid Batch Token Scan ($0.050 USDC): POST ${config.publicUrl}/v1/defi-guard/batch-scan`,
+    `- Free Wallet Ping: GET ${config.publicUrl}/v1/wallet-guard/ping?chain=base&walletAddress=0x4200000000000000000000000000000000000006`,
+    `- Paid Counterparty Wallet Profile ($0.010 USDC): POST ${config.publicUrl}/v1/wallet-guard/profile`,
+    `- Paid Wallet Approvals Audit ($0.020 USDC): POST ${config.publicUrl}/v1/wallet-guard/approvals-audit`,
     "",
     "## Supported Payment Networks",
     `- Base Mainnet (${config.evmNetwork.caip2}) USDC EIP-3009`,

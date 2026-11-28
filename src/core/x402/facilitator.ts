@@ -326,7 +326,22 @@ export class SelfHostedFacilitator {
   }
 
   /**
-   * Декодирует заголовок X-PAYMENT или PAYMENT-SIGNATURE (поддерживает base64 и сырой JSON).
+   * Нормализует устаревшие алиасы сетей x402 v1 (`base`, `solana`) к формату CAIP-2.
+   */
+  private normalizeNetworkId(raw: string): string {
+    const cleaned = raw.trim();
+    const lower = cleaned.toLowerCase();
+    if (lower === "base") return "eip155:8453";
+    if (lower === "base-sepolia") return "eip155:84532";
+    if (lower === "solana" || lower === "solana-mainnet" || lower === "solana-mainnet-beta") {
+      return "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+    }
+    return cleaned;
+  }
+
+  /**
+   * Декодирует заголовок X-PAYMENT (x402 v1) или PAYMENT-SIGNATURE (x402 v2)
+   * и приводит структуру к единому нормализованному виду.
    */
   public decodePaymentHeader(rawHeader: string): X402PaymentPayload | null {
     const trimmed = rawHeader.trim();
@@ -343,10 +358,43 @@ export class SelfHostedFacilitator {
 
     for (const candidate of candidates) {
       try {
-        const parsed = JSON.parse(candidate) as X402PaymentPayload;
-        if (parsed && typeof parsed === "object" && "network" in parsed && "payload" in parsed) {
-          return parsed;
+        const parsed = JSON.parse(candidate) as {
+          x402Version?: unknown;
+          scheme?: unknown;
+          network?: unknown;
+          accepted?: X402PaymentRequirement;
+          resource?: EvmExactPaymentPayload["resource"];
+          extensions?: Record<string, unknown>;
+          payload?: unknown;
+        };
+        if (!parsed || typeof parsed !== "object") continue;
+
+        const rawScheme =
+          typeof parsed.scheme === "string"
+            ? parsed.scheme
+            : typeof parsed.accepted?.scheme === "string"
+              ? parsed.accepted.scheme
+              : "";
+        const rawNetwork =
+          typeof parsed.network === "string"
+            ? parsed.network
+            : typeof parsed.accepted?.network === "string"
+              ? parsed.accepted.network
+              : "";
+
+        if (!rawScheme || !rawNetwork || !parsed.payload || typeof parsed.payload !== "object") {
+          continue;
         }
+
+        return {
+          x402Version: typeof parsed.x402Version === "number" ? parsed.x402Version : parsed.accepted ? 2 : 1,
+          scheme: rawScheme as "exact",
+          network: this.normalizeNetworkId(rawNetwork),
+          accepted: parsed.accepted,
+          resource: parsed.resource,
+          extensions: parsed.extensions,
+          payload: parsed.payload
+        } as X402PaymentPayload;
       } catch {
         // Пробуем следующий вариант
       }
@@ -637,14 +685,14 @@ export class SelfHostedFacilitator {
         x402Version: 2,
         paymentPayload: {
           x402Version: 2,
-          accepted: requirement,
+          accepted: payment.accepted ?? requirement,
           payload: payment.payload,
-          resource: {
+          resource: payment.resource ?? {
             url: requirement.resource ?? this.config.publicUrl,
             description: requirement.description ?? "AgentGuard x402 API",
             mimeType: requirement.mimeType ?? "application/json"
           },
-          extensions: {}
+          extensions: payment.extensions ?? {}
         },
         paymentRequirements: requirement
       };

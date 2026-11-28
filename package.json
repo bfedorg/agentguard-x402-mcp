@@ -1,6 +1,6 @@
 {
   "name": "agentguard-x402-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AgentGuard DeFi Pre-Trade Firewall & Modular x402 MCP Factory for Base and Solana AI agents",
   "type": "module",
   "main": "dist/server.js",
