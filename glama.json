@@ -1,0 +1,31 @@
+{
+  "$schema": "https://glama.ai/mcp/schemas/server.json",
+  "maintainers": [
+    "bfedorg"
+  ],
+  "name": "AgentGuard DeFi Pre-Trade Firewall (Base + Solana)",
+  "description": "Pre-trade token security firewall for AI trading agents on Base and Solana with x402 USDC pay-per-call monetization.",
+  "categories": [
+    "crypto",
+    "security",
+    "defi",
+    "x402"
+  ],
+  "tools": [
+    {
+      "name": "quick_token_ping",
+      "pricing": "free",
+      "description": "Free pre-check of Base ERC-20 and Solana SPL tokens (liquidity, price, quick status)."
+    },
+    {
+      "name": "deep_pretrade_audit",
+      "pricing": "x402:$0.015 USDC",
+      "description": "Full honeypot, tax, bytecode, authority, concentration and slippage audit."
+    },
+    {
+      "name": "batch_pool_scan",
+      "pricing": "x402:$0.05 USDC",
+      "description": "Batch pre-trade scan for up to 10 tokens in parallel."
+    }
+  ]
+}

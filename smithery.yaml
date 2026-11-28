@@ -1,0 +1,27 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required: []
+    properties:
+      AGENTGUARD_URL:
+        type: string
+        default: "https://agentguard.example.xyz"
+        description: "Public URL of the hosted AgentGuard x402 MCP server"
+      X402_CLIENT_PRIVATE_KEY:
+        type: string
+        description: "Optional Base EVM private key for automatic EIP-3009 USDC micropayments"
+      X402_MAX_USDC_PER_CALL:
+        type: string
+        default: "0.05"
+        description: "Hard safety cap per paid MCP call in USDC"
+  commandFunction: |-
+    (config) => ({
+      command: 'npx',
+      args: ['-y', 'agentguard-x402-mcp'],
+      env: {
+        ...(config.AGENTGUARD_URL ? { AGENTGUARD_URL: config.AGENTGUARD_URL } : {}),
+        ...(config.X402_CLIENT_PRIVATE_KEY ? { X402_CLIENT_PRIVATE_KEY: config.X402_CLIENT_PRIVATE_KEY } : {}),
+        ...(config.X402_MAX_USDC_PER_CALL ? { X402_MAX_USDC_PER_CALL: config.X402_MAX_USDC_PER_CALL } : {})
+      }
+    })

@@ -1,0 +1,39 @@
+services:
+  agentguard-factory:
+    build: .
+    container_name: agentguard-x402-factory
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - PORT=3402
+      - LEDGER_PATH=/app/data/ledger.json
+    volumes:
+      - ./data:/app/data
+    networks:
+      - x402net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: agentguard-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - agentguard-factory
+    networks:
+      - x402net
+
+networks:
+  x402net:
+
+volumes:
+  caddy_data:
+  caddy_config:

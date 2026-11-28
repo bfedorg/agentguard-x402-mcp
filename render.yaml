@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: agentguard-x402-mcp
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: X402_SETTLEMENT_MODE
+        value: payai_free
+      - key: PUBLIC_FACILITATOR_URL
+        value: https://facilitator.payai.network
+      - key: USE_TESTNET
+        value: "false"
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: MERCHANT_EVM_ADDRESS
+        sync: false
+      - key: MERCHANT_SOLANA_ADDRESS
+        value: "11111111111111111111111111111111"
+      - key: PRICE_DEEP_AUDIT_MICRO
+        value: "15000"
+      - key: PRICE_BATCH_SCAN_MICRO
+        value: "50000"
+      - key: FREE_PING_DAILY_LIMIT
+        value: "5"

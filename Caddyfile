@@ -1,0 +1,7 @@
+{$DOMAIN:localhost} {
+	encode gzip
+
+	reverse_proxy agentguard-factory:3402 {
+		flush_interval -1
+	}
+}
