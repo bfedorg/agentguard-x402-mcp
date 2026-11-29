@@ -1,6 +1,6 @@
 {
   "name": "agentguard-x402-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "AgentGuard DeFi Pre-Trade Firewall & Modular x402 MCP Factory for Base and Solana AI agents",
   "type": "module",
   "main": "dist/server.js",
@@ -13,6 +13,7 @@
     "dev": "tsx watch src/server.ts",
     "factory:status": "tsx src/cli/status.ts",
     "factory:push-github": "tsx src/cli/push-github.ts",
+    "factory:submit-prs": "tsx src/cli/submit-directories.ts",
     "test": "tsx tests/e2e.test.ts"
   },
   "keywords": [

@@ -24,7 +24,7 @@ export function buildOpenApiSpec(config: AppConfig, overrideServerUrl?: string):
     openapi: "3.1.0",
     info: {
       title: "AgentGuard DeFi & Wallet Security Suite",
-      version: "1.1.0",
+      version: "1.2.0",
       description:
         "Autonomous pre-trade token security, honeypot simulation, counterparty KYW wallet intelligence, and unlimited DEX approval firewall for Base and Solana AI agents.",
       "x-guidance":
@@ -405,7 +405,10 @@ export function buildLlmsTxt(config: AppConfig): string {
     "## Endpoints",
     `- OpenAPI Spec: ${config.publicUrl}/openapi.json`,
     `- x402 Manifest: ${config.publicUrl}/.well-known/x402`,
+    `- Remote MCP Discovery: ${config.publicUrl}/.well-known/mcp.json`,
+    `- A2A Agent Card: ${config.publicUrl}/.well-known/agent.json`,
     `- MCP Streamable HTTP: ${config.publicUrl}/mcp`,
+    `- Glama Directory Listing: https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp`,
     `- Free Token Ping: GET ${config.publicUrl}/v1/defi-guard/ping?chain=base&tokenAddress=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`,
     `- Paid Token Deep Audit ($0.015 USDC): POST ${config.publicUrl}/v1/defi-guard/audit`,
     `- Paid Batch Token Scan ($0.050 USDC): POST ${config.publicUrl}/v1/defi-guard/batch-scan`,

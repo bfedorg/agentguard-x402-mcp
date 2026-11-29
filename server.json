@@ -3,7 +3,7 @@
   "name": "io.github.bfedorg/agentguard-x402-mcp",
   "title": "AgentGuard DeFi & Wallet Security Suite (Base & Solana)",
   "description": "Pre-trade token & wallet security scanner (honeypot, KYW, DEX approvals) for Base/Solana via x402.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "websiteUrl": "https://agentguard-x402-mcp.onrender.com",
   "repository": {
     "url": "https://github.com/bfedorg/agentguard-x402-mcp",

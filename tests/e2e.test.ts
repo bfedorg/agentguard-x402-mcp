@@ -112,12 +112,12 @@ async function runE2E(): Promise<void> {
   console.log(`🧪 Тестовый сервер поднят: ${baseUrl}`);
 
   try {
-    // 1. Проверка /health, /.well-known/x402, /openapi.json, HTML-витрины и /llms.txt
+    // 1. Проверка /health, /.well-known/x402, /.well-known/mcp.json, /.well-known/agent.json, /openapi.json, HTML-витрины и /llms.txt
     const healthRes = await fetch(`${baseUrl}/health`);
     assert.equal(healthRes.status, 200, "GET /health должен вернуть 200");
     const healthJson = (await healthRes.json()) as { status: string; version: string; modules: string[] };
     assert.equal(healthJson.status, "ok");
-    assert.equal(healthJson.version, "1.1.0");
+    assert.equal(healthJson.version, "1.2.0");
     assert.ok(healthJson.modules.includes("defi-guard"));
     assert.ok(healthJson.modules.includes("wallet-guard"));
 
@@ -131,6 +131,18 @@ async function runE2E(): Promise<void> {
     assert.equal(manifestJson.x402Version, 2);
     assert.equal(manifestJson.resources.length, 6);
 
+    const mcpManifestRes = await fetch(`${baseUrl}/.well-known/mcp.json`);
+    assert.equal(mcpManifestRes.status, 200, "GET /.well-known/mcp.json должен вернуть 200");
+    const mcpManifestJson = (await mcpManifestRes.json()) as { version: string; tools: unknown[] };
+    assert.equal(mcpManifestJson.version, "1.2.0");
+    assert.equal(mcpManifestJson.tools.length, 6);
+
+    const agentCardRes = await fetch(`${baseUrl}/.well-known/agent.json`);
+    assert.equal(agentCardRes.status, 200, "GET /.well-known/agent.json должен вернуть 200");
+    const agentCardJson = (await agentCardRes.json()) as { version: string; skills: unknown[] };
+    assert.equal(agentCardJson.version, "1.2.0");
+    assert.equal(agentCardJson.skills.length, 6);
+
     const openApiRes = await fetch(`${baseUrl}/openapi.json`);
     assert.equal(openApiRes.status, 200, "GET /openapi.json должен вернуть 200");
     const openApiJson = (await openApiRes.json()) as {
@@ -139,7 +151,7 @@ async function runE2E(): Promise<void> {
       paths: Record<string, Record<string, { security?: unknown[]; "x-payment-info"?: unknown }>>;
     };
     assert.equal(openApiJson.openapi, "3.1.0");
-    assert.equal(openApiJson.info.version, "1.1.0");
+    assert.equal(openApiJson.info.version, "1.2.0");
     assert.ok(openApiJson.info["x-guidance"], "В OpenAPI обязателен info.x-guidance");
     assert.deepEqual(openApiJson.paths["/v1/defi-guard/ping"]?.get?.security, []);
     assert.deepEqual(openApiJson.paths["/v1/wallet-guard/ping"]?.get?.security, []);
@@ -150,10 +162,10 @@ async function runE2E(): Promise<void> {
 
     const llmsRes = await fetch(`${baseUrl}/llms.txt`);
     assert.equal(llmsRes.status, 200, "GET /llms.txt должен вернуть 200");
-    console.log("✅ Шаг 1: HTML-витрина, /health, /.well-known/x402, /openapi.json (6 маршрутов) и /llms.txt прошли");
+    console.log("✅ Шаг 1: HTML-витрина, /health, /.well-known/(x402,mcp.json,agent.json), /openapi.json (6 маршрутов) и /llms.txt прошли");
 
     // 2. Подключение настоящего клиента @modelcontextprotocol/sdk к /mcp + listTools()
-    const mcpClient = new Client({ name: "e2e-test-client", version: "1.1.0" });
+    const mcpClient = new Client({ name: "e2e-test-client", version: "1.2.0" });
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
     await mcpClient.connect(transport);
 
