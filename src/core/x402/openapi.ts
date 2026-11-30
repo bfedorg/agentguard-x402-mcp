@@ -19,16 +19,18 @@ export function buildOpenApiSpec(config: AppConfig, overrideServerUrl?: string):
   const batchScanUsd = (config.prices.batchScanMicro / 1_000_000).toFixed(6);
   const walletProfileUsd = (config.prices.walletProfileMicro / 1_000_000).toFixed(6);
   const approvalsAuditUsd = (config.prices.approvalsAuditMicro / 1_000_000).toFixed(6);
+  const webExtractUsd = (config.prices.webExtractMicro / 1_000_000).toFixed(6);
+  const domainAuditUsd = (config.prices.domainAuditMicro / 1_000_000).toFixed(6);
 
   return {
     openapi: "3.1.0",
     info: {
-      title: "AgentGuard DeFi & Wallet Security Suite",
-      version: "1.2.0",
+      title: "AgentGuard Security, Wallet & Web Intelligence Suite",
+      version: "1.3.1",
       description:
-        "Autonomous pre-trade token security, honeypot simulation, counterparty KYW wallet intelligence, and unlimited DEX approval firewall for Base and Solana AI agents.",
+        "Autonomous pre-trade DeFi token security, counterparty KYW wallet & DEX approval firewall (Base & Solana), plus SSRF-safe webpage-to-Markdown extraction and DNS/TLS/anti-phishing domain security audits for AI agents.",
       "x-guidance":
-        "Use GET /v1/defi-guard/ping or GET /v1/wallet-guard/ping (free, rate-limited) for quick Base/Solana token or wallet checks. Before executing a swap or OTC transfer, call POST /v1/defi-guard/audit ($0.015 USDC), POST /v1/defi-guard/batch-scan ($0.050 USDC), POST /v1/wallet-guard/profile ($0.010 USDC), or POST /v1/wallet-guard/approvals-audit ($0.020 USDC) via x402. Streamable HTTP MCP endpoint is available at /mcp.",
+        "Use GET /v1/defi-guard/ping, GET /v1/wallet-guard/ping, or GET /v1/web-guard/ping (free, rate-limited) for quick checks. Paid x402 routes: POST /v1/defi-guard/audit ($0.015), POST /v1/defi-guard/batch-scan ($0.050), POST /v1/wallet-guard/profile ($0.010), POST /v1/wallet-guard/approvals-audit ($0.020), POST /v1/web-guard/extract ($0.005), POST /v1/web-guard/domain-audit ($0.012). Streamable HTTP MCP endpoint is available at /mcp.",
       contact: {
         email: "bafed79@gmail.com"
       }
@@ -311,7 +313,196 @@ export function buildOpenApiSpec(config: AppConfig, overrideServerUrl?: string):
         "walletApprovalsAudit",
         "Deep wallet risk + unlimited DEX approvals audit ($0.020 USDC)",
         approvalsAuditUsd
-      )
+      ),
+      "/v1/web-guard/ping": {
+        get: {
+          operationId: "quickWebPing",
+          summary: "Free SSRF-safe link/domain reachability, HTTPS, and anti-phishing pre-check",
+          tags: ["Web & Domain Guard"],
+          security: [],
+          parameters: [
+            {
+              name: "url",
+              in: "query",
+              required: true,
+              description: "Public HTTP/HTTPS URL or domain name to check",
+              schema: {
+                type: "string",
+                default: "https://example.com"
+              }
+            }
+          ],
+          responses: {
+            "200": {
+              description: "Quick reachability, HTTPS, headers count, and anti-phishing status",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      requestedTarget: { type: "string" },
+                      finalUrl: { type: "string" },
+                      hostname: { type: "string" },
+                      httpStatus: { type: "number" },
+                      httpsUsed: { type: "boolean" },
+                      quickStatus: { type: "string", enum: ["OK", "CAUTION", "DANGER"] },
+                      headline: { type: "string" },
+                      scannedAt: { type: "string" }
+                    },
+                    required: ["finalUrl", "hostname", "httpStatus", "quickStatus"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/web-guard/extract": {
+        post: {
+          operationId: "webExtractMarkdown",
+          summary: "SSRF-safe webpage-to-Markdown extraction + contacts, links & metadata ($0.005 USDC)",
+          tags: ["Web & Domain Guard"],
+          security: [],
+          "x-payment-info": {
+            price: {
+              mode: "fixed",
+              currency: "USD",
+              amount: webExtractUsd
+            },
+            protocols: [{ x402: {} }]
+          },
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    url: {
+                      type: "string",
+                      minLength: 3,
+                      default: "https://example.com",
+                      description: "Public HTTP/HTTPS URL to fetch and extract into clean Markdown"
+                    },
+                    maxChars: {
+                      type: "number",
+                      default: 12000,
+                      description: "Maximum Markdown length in characters (500..100000)"
+                    },
+                    includeLinks: {
+                      type: "boolean",
+                      default: true,
+                      description: "Whether to preserve inline Markdown links [text](url)"
+                    }
+                  },
+                  required: ["url"]
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "Clean LLM-ready Markdown, contacts, links, and metadata",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      x402Settlement: { type: "object" },
+                      report: {
+                        type: "object",
+                        properties: {
+                          finalUrl: { type: "string" },
+                          httpStatus: { type: "number" },
+                          title: { type: ["string", "null"] },
+                          markdown: { type: "string" },
+                          wordCount: { type: "number" },
+                          contacts: { type: "object" },
+                          links: { type: "object" },
+                          llmSummary: { type: "string" }
+                        },
+                        required: ["finalUrl", "httpStatus", "markdown", "wordCount"]
+                      }
+                    },
+                    required: ["report"]
+                  }
+                }
+              }
+            },
+            "402": {
+              description: "Payment Required — x402 v2 payment challenge returned in body and Payment-Required header"
+            }
+          }
+        }
+      },
+      "/v1/web-guard/domain-audit": {
+        post: {
+          operationId: "domainSecurityAudit",
+          summary: "Deep SSRF-safe DNS, SSL/TLS, security headers & anti-phishing domain audit ($0.012 USDC)",
+          tags: ["Web & Domain Guard"],
+          security: [],
+          "x-payment-info": {
+            price: {
+              mode: "fixed",
+              currency: "USD",
+              amount: domainAuditUsd
+            },
+            protocols: [{ x402: {} }]
+          },
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    url: {
+                      type: "string",
+                      minLength: 3,
+                      default: "https://example.com",
+                      description: "Public URL or domain name to audit for DNS, TLS, headers, and phishing"
+                    }
+                  },
+                  required: ["url"]
+                }
+              }
+            }
+          },
+          responses: {
+            "200": {
+              description: "Technical DNS, TLS, HTTP headers & anti-phishing verdict",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      x402Settlement: { type: "object" },
+                      report: {
+                        type: "object",
+                        properties: {
+                          hostname: { type: "string" },
+                          verdict: { type: "string", enum: ["SAFE", "CAUTION", "HIGH_RISK"] },
+                          riskScore: { type: "number" },
+                          dns: { type: "object" },
+                          tls: { type: "object" },
+                          headers: { type: "object" },
+                          antiPhishing: { type: "object" },
+                          llmSummary: { type: "string" }
+                        },
+                        required: ["hostname", "verdict", "riskScore"]
+                      }
+                    },
+                    required: ["report"]
+                  }
+                }
+              }
+            },
+            "402": {
+              description: "Payment Required — x402 v2 payment challenge returned in body and Payment-Required header"
+            }
+          }
+        }
+      }
     }
   };
 }
@@ -398,9 +589,9 @@ function buildWalletPostOp(operationId: string, summary: string, amountUsd: stri
  */
 export function buildLlmsTxt(config: AppConfig): string {
   return [
-    "# AgentGuard DeFi & Wallet Security Suite (Base & Solana)",
+    "# AgentGuard Security, Wallet & Web Intelligence Suite",
     "",
-    "> Autonomous pre-trade token security, honeypot check, counterparty wallet risk profiling, and unlimited DEX approval audit monetized natively with USDC via x402.",
+    "> Autonomous pre-trade DeFi token security, counterparty wallet & DEX approval audit (Base & Solana), plus SSRF-safe webpage-to-Markdown extraction and DNS/TLS/anti-phishing domain security audits monetized natively with USDC via x402.",
     "",
     "## Endpoints",
     `- OpenAPI Spec: ${config.publicUrl}/openapi.json`,
@@ -415,6 +606,9 @@ export function buildLlmsTxt(config: AppConfig): string {
     `- Free Wallet Ping: GET ${config.publicUrl}/v1/wallet-guard/ping?chain=base&walletAddress=0x4200000000000000000000000000000000000006`,
     `- Paid Counterparty Wallet Profile ($0.010 USDC): POST ${config.publicUrl}/v1/wallet-guard/profile`,
     `- Paid Wallet Approvals Audit ($0.020 USDC): POST ${config.publicUrl}/v1/wallet-guard/approvals-audit`,
+    `- Free Web Link Ping: GET ${config.publicUrl}/v1/web-guard/ping?url=https://example.com`,
+    `- Paid Webpage-to-Markdown Extract ($0.005 USDC): POST ${config.publicUrl}/v1/web-guard/extract`,
+    `- Paid Domain & Anti-Phishing Audit ($0.012 USDC): POST ${config.publicUrl}/v1/web-guard/domain-audit`,
     "",
     "## Supported Payment Networks",
     `- Base Mainnet (${config.evmNetwork.caip2}) USDC EIP-3009`,

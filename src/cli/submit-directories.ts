@@ -37,16 +37,16 @@ const TARGETS: DirectoryTarget[] = [
     defaultBranch: "main",
     starsLabel: "98k+ stars",
     entryLine:
-      "- [bfedorg/agentguard-x402-mcp](https://github.com/bfedorg/agentguard-x402-mcp) [![bfedorg/agentguard-x402-mcp MCP server](https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp) 📇 ☁️ - Pre-trade DeFi honeypot scanner, counterparty KYW wallet profiler, and DEX allowance firewall for Base and Solana agents via x402 USDC micropayments (no API key).",
+      "- [bfedorg/agentguard-x402-mcp](https://github.com/bfedorg/agentguard-x402-mcp) [![bfedorg/agentguard-x402-mcp MCP server](https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp) 📇 ☁️ - Pre-trade DeFi honeypot scanner, counterparty KYW wallet profiler, DEX allowance firewall, and SSRF-safe webpage-to-Markdown + domain anti-phishing audit via x402 USDC micropayments (no API key).",
     prTitle: "Add bfedorg/agentguard-x402-mcp under Finance & Fintech",
     prBody: [
-      "Adds **AgentGuard DeFi & Wallet Security Suite** (`bfedorg/agentguard-x402-mcp`) under the **Finance & Fintech** section (in alphabetical order).",
+      "Adds **AgentGuard DeFi, Wallet & Web Security Suite** (`bfedorg/agentguard-x402-mcp`) under the **Finance & Fintech** section (in alphabetical order).",
       "",
       "### Links & Verification",
       "- Repository: https://github.com/bfedorg/agentguard-x402-mcp (MIT License)",
       "- Glama Server & Score Badge: https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp (badge included in our `README.md`)",
       "- Official MCP Registry: https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bfedorg%2Fagentguard-x402-mcp/versions/latest",
-      "- x402scan Listing (6 endpoints): https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95",
+      "- x402scan Listing (9 endpoints): https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95",
       "- Live Streamable HTTP MCP: `https://agentguard-x402-mcp.onrender.com/mcp` (plus local `npx -y agentguard-x402-mcp` stdio bridge)"
     ].join("\n"),
     patchReadme(raw: string) {
@@ -97,12 +97,12 @@ const TARGETS: DirectoryTarget[] = [
     defaultBranch: "main",
     starsLabel: "5.8k+ stars",
     entryLine:
-      '- <img src="https://agentguard-x402-mcp.onrender.com/favicon.svg" alt="AgentGuard Logo" height="14"/> [AgentGuard](https://github.com/bfedorg/agentguard-x402-mcp) - Autonomous pre-trade DeFi honeypot scanner, counterparty wallet profiler, and DEX allowance firewall for Base and Solana agents via MCP and x402.',
-    prTitle: "Add AgentGuard DeFi & Wallet Security MCP Server under Finance",
+      '- <img src="https://agentguard-x402-mcp.onrender.com/favicon.svg" alt="AgentGuard Logo" height="14"/> [AgentGuard](https://github.com/bfedorg/agentguard-x402-mcp) - Autonomous pre-trade DeFi honeypot scanner, counterparty wallet profiler, DEX allowance firewall, and SSRF-safe webpage-to-Markdown + domain anti-phishing audit for AI agents via MCP and x402.',
+    prTitle: "Add AgentGuard DeFi, Wallet & Web Security MCP Server under Finance",
     prBody: [
       "Adds **AgentGuard** (`bfedorg/agentguard-x402-mcp`) under **Finance**.",
       "",
-      "- **Capabilities**: Pre-trade Base/Solana token honeypot & contract audit, counterparty wallet risk profiling (KYW), and unlimited DEX approval firewall (`Permit2`, `Aerodrome`, `1inch`, `0x`, SPL delegates).",
+      "- **Capabilities**: Pre-trade Base/Solana token honeypot & contract audit, counterparty wallet risk profiling (KYW), unlimited DEX approval firewall (`Permit2`, `Aerodrome`, `1inch`, `0x`, SPL delegates), and SSRF-safe webpage-to-Markdown extraction + DNS/TLS/anti-phishing domain audit.",
       "- **Transports**: Remote Streamable HTTP (`https://agentguard-x402-mcp.onrender.com/mcp`), REST `x402`, and `npx -y agentguard-x402-mcp`.",
       "- **Glama Listing**: https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp",
       "- **Official MCP Registry**: https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bfedorg%2Fagentguard-x402-mcp/versions/latest"
@@ -148,8 +148,8 @@ const TARGETS: DirectoryTarget[] = [
     prBody: [
       "Adds **AgentGuard** remote Streamable HTTP MCP server (`https://agentguard-x402-mcp.onrender.com/mcp`) to the Remote MCP Server List in alphabetical order before Airtable.",
       "",
-      "- **Free Tier**: `quick_token_ping` & `quick_wallet_ping` work immediately without authentication or API keys (5 calls/day per IP).",
-      "- **Paid Audits**: `x402 v2` micropayments ($0.01–$0.05 USDC on Base / Solana).",
+      "- **Free Tier**: `quick_token_ping`, `quick_wallet_ping` & `quick_web_ping` work immediately without authentication or API keys (5 calls/day per IP).",
+      "- **Paid Audits**: `x402 v2` micropayments ($0.005–$0.05 USDC on Base / Solana).",
       "- **Discovery**: `/.well-known/mcp.json`, `/openapi.json`, `/.well-known/x402`, `/llms.txt`.",
       "- **Listed on**: [Glama](https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp) and [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bfedorg%2Fagentguard-x402-mcp/versions/latest)."
     ].join("\n"),
@@ -190,13 +190,13 @@ const TARGETS: DirectoryTarget[] = [
     defaultBranch: "main",
     starsLabel: "300+ stars",
     entryLine:
-      "- [AgentGuard](https://agentguard-x402-mcp.onrender.com) - Autonomous pre-trade token security, honeypot scanner, counterparty KYW wallet profiler, and DEX allowance firewall for Base & Solana AI agents. Free ping tier + $0.01–$0.05 USDC/call via x402 v2 on Base & Solana. Remote Streamable HTTP `POST /mcp` (`https://agentguard-x402-mcp.onrender.com/mcp`) and local `npx` stdio bridge. ([GitHub](https://github.com/bfedorg/agentguard-x402-mcp)) ([MCP registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bfedorg%2Fagentguard-x402-mcp/versions/latest)) ([x402scan](https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95)) ([llms.txt](https://agentguard-x402-mcp.onrender.com/llms.txt))",
-    prTitle: "Add AgentGuard DeFi & Wallet Security Suite (MCP + x402 v2)",
+      "- [AgentGuard](https://agentguard-x402-mcp.onrender.com) - Autonomous pre-trade token security, honeypot scanner, counterparty KYW wallet profiler, DEX allowance firewall, and SSRF-safe webpage-to-Markdown + domain anti-phishing audit for AI agents. Free ping tier + $0.005–$0.05 USDC/call via x402 v2 on Base & Solana. Remote Streamable HTTP `POST /mcp` (`https://agentguard-x402-mcp.onrender.com/mcp`) and local `npx` stdio bridge. ([GitHub](https://github.com/bfedorg/agentguard-x402-mcp)) ([MCP registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bfedorg%2Fagentguard-x402-mcp/versions/latest)) ([x402scan](https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95)) ([llms.txt](https://agentguard-x402-mcp.onrender.com/llms.txt))",
+    prTitle: "Add AgentGuard DeFi, Wallet & Web Security Suite (MCP + x402 v2)",
     prBody: [
       "Adds **AgentGuard** to the **Model Context Protocol (MCP)** section:",
       "",
-      "- **6 Tools (Base Mainnet + Solana Mainnet SPL USDC)**: `quick_token_ping` (free), `deep_pretrade_audit` ($0.015), `batch_pool_scan` ($0.050), `quick_wallet_ping` (free), `counterparty_wallet_profile` ($0.010), `wallet_approvals_audit` ($0.020).",
-      "- **x402scan Verified (6 routes, 0 errors)**: https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95",
+      "- **9 Tools across 3 Modules (Base Mainnet + Solana Mainnet SPL USDC)**: `quick_token_ping` (free), `deep_pretrade_audit` ($0.015), `batch_pool_scan` ($0.050), `quick_wallet_ping` (free), `counterparty_wallet_profile` ($0.010), `wallet_approvals_audit` ($0.020), `quick_web_ping` (free), `web_extract_markdown` ($0.005), `domain_security_audit` ($0.012).",
+      "- **x402scan Listing**: https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95",
       "- **MCP Registry & Glama**: https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp",
       "- **Specs**: OpenAPI 3.1 (`/openapi.json`), `/.well-known/x402`, `/.well-known/mcp.json`, `/llms.txt`."
     ].join("\n"),
@@ -230,13 +230,13 @@ const TARGETS: DirectoryTarget[] = [
     defaultBranch: "master",
     starsLabel: "150+ stars",
     entryLine:
-      "- [AgentGuard DeFi & Wallet Security Suite](https://agentguard-x402-mcp.onrender.com) - Pre-trade token security, counterparty wallet profiling, and DEX allowance firewall for Base & Solana agents, with x402 pay-per-call USDC endpoints and Streamable HTTP MCP ([GitHub](https://github.com/bfedorg/agentguard-x402-mcp)).",
-    prTitle: "Add AgentGuard DeFi & Wallet Security Suite under Example Apps",
+      "- [AgentGuard DeFi, Wallet & Web Security Suite](https://agentguard-x402-mcp.onrender.com) - Pre-trade token security, counterparty wallet profiling, DEX allowance firewall, and SSRF-safe webpage-to-Markdown + domain anti-phishing audit for AI agents, with x402 pay-per-call USDC endpoints and Streamable HTTP MCP ([GitHub](https://github.com/bfedorg/agentguard-x402-mcp)).",
+    prTitle: "Add AgentGuard DeFi, Wallet & Web Security Suite under Example Apps",
     prBody: [
-      "Adds **AgentGuard DeFi & Wallet Security Suite** under **Example Apps**.",
+      "Adds **AgentGuard DeFi, Wallet & Web Security Suite** under **Example Apps**.",
       "",
       "- Production live endpoint on Base (`eip155:8453`) & Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`): https://agentguard-x402-mcp.onrender.com",
-      "- Verified on x402scan (6 routes): https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95",
+      "- Verified on x402scan (9 routes): https://www.x402scan.com/server/2690bc6e-2eb8-441c-bbc1-ddb2f2cc5d95",
       "- Glama & Official MCP Registry listed: https://glama.ai/mcp/servers/bfedorg/agentguard-x402-mcp"
     ].join("\n"),
     patchReadme(raw: string) {

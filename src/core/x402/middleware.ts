@@ -169,12 +169,12 @@ export function createMcpX402Middleware(params: {
     if (freeTools.has(toolName)) {
       const quota = ledger.consumeFreePingQuota(clientIp, config.freePingDailyLimit);
       if (!quota.allowed) {
-        // При исчерпании бесплатного дневного лимита мягко переключаем на x402 микро-оплату или возвращаем 429 JSON-RPC
+        // При исчерпании бесплатного дневного лимита возвращаем 429 JSON-RPC с подсказкой платных x402-маршрутов
         res.status(429).json({
           jsonrpc: "2.0",
           error: {
             code: -32005,
-            message: `Daily free ping limit (${config.freePingDailyLimit}/day) reached for IP. Use deep_pretrade_audit ($0.015 USDC via x402) for unlimited checks.`
+            message: `Daily free ping limit (${config.freePingDailyLimit}/day) reached for IP. Use paid x402 tools (deep_pretrade_audit, counterparty_wallet_profile, web_extract_markdown, domain_security_audit) for unlimited calls.`
           },
           id: (req.body as { id?: unknown }).id ?? null
         });
@@ -224,13 +224,16 @@ export function createMcpX402Middleware(params: {
       nonceKey: settlement.nonceKey ?? `${decoded.network}:${Date.now()}`,
       payer: settlement.payer ?? "unknown",
       txHash: settlement.txHash,
-      chainTarget: typeof args.chain === "string" ? args.chain : undefined,
+      chainTarget:
+        typeof args.chain === "string" ? args.chain : typeof args.url === "string" ? "web" : undefined,
       tokenAddress:
         typeof args.tokenAddress === "string"
           ? args.tokenAddress
           : typeof args.walletAddress === "string"
             ? args.walletAddress
-            : undefined
+            : typeof args.url === "string"
+              ? args.url.slice(0, 120)
+              : undefined
     });
 
     attachPaymentResponseHeaders(res, settlement, decoded.network);

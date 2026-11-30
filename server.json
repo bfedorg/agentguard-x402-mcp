@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.bfedorg/agentguard-x402-mcp",
-  "title": "AgentGuard DeFi & Wallet Security Suite (Base & Solana)",
-  "description": "Pre-trade token & wallet security scanner (honeypot, KYW, DEX approvals) for Base/Solana via x402.",
-  "version": "1.2.0",
+  "title": "AgentGuard DeFi, Wallet & Web Security Suite",
+  "description": "Pre-trade Base/Solana token & wallet security + SSRF-safe webpage-to-Markdown and DNS/TLS/anti-phishing audit via MCP & x402.",
+  "version": "1.3.1",
   "websiteUrl": "https://agentguard-x402-mcp.onrender.com",
   "repository": {
     "url": "https://github.com/bfedorg/agentguard-x402-mcp",

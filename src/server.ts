@@ -24,6 +24,11 @@ import {
   getWalletGuardPricingPolicies,
   registerWalletGuardMcpTools
 } from "./modules/wallet-guard/mcpModule.js";
+import {
+  createWebGuardRestRouter,
+  getWebGuardPricingPolicies,
+  registerWebGuardMcpTools
+} from "./modules/web-guard/mcpModule.js";
 
 function resolvePublicOrigin(req: Request, config: AppConfig): string {
   const hostHeader = req.get("host");
@@ -35,10 +40,27 @@ function resolvePublicOrigin(req: Request, config: AppConfig): string {
   return raw.replace(/\/+$/, "");
 }
 
-function renderLandingHtml(config: AppConfig): string {
-  const mcpUrl = `${config.publicUrl}/mcp`;
+function renderLandingHtml(config: AppConfig, originOverride?: string): string {
+  const origin = (originOverride || config.publicUrl).replace(/\/+$/, "");
+  const mcpUrl = `${origin}/mcp`;
   const mcpSnippet = JSON.stringify(
     { mcpServers: { agentguard: { type: "http", url: mcpUrl } } },
+    null,
+    2
+  );
+  const npxSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        agentguard: {
+          command: "npx",
+          args: ["-y", "agentguard-x402-mcp"],
+          env: {
+            AGENTGUARD_URL: origin,
+            X402_MAX_USDC_PER_CALL: "0.05"
+          }
+        }
+      }
+    },
     null,
     2
   );
@@ -47,7 +69,7 @@ function renderLandingHtml(config: AppConfig): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AgentGuard — DeFi & Wallet Security Suite (MCP + x402)</title>
+  <title>AgentGuard — DeFi, Wallet &amp; Web Security Suite (MCP + x402)</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root { --bg:#080c14; --card:#101725; --bd:#223049; --txt:#e5edf7; --mut:#8fa2bc; --ac:#38bdf8; --gn:#22c55e; }
@@ -74,21 +96,24 @@ function renderLandingHtml(config: AppConfig): string {
 <body>
 <div class="wrap">
   <div class="hero">
-    <h1>🛡️ AgentGuard DeFi & Wallet Security Suite</h1>
-    <p>Autonomous pre-trade honeypot scanner, counterparty KYW wallet profiler, and DEX allowance firewall for Base &amp; Solana AI agents — pay-per-call in USDC via <code>x402 v2</code> or <code>MCP Streamable HTTP</code>.</p>
+    <h1>🛡️ AgentGuard DeFi, Wallet &amp; Web Security Suite</h1>
+    <p>Autonomous pre-trade honeypot scanner, counterparty KYW wallet profiler, DEX allowance firewall, and SSRF-safe webpage-to-Markdown + DNS/TLS/anti-phishing auditor for AI agents — pay-per-call in USDC via <code>x402 v2</code> or <code>MCP Streamable HTTP</code>.</p>
     <div class="pills">
-      <span class="pill" style="color:var(--gn)">● Online v1.2.0</span>
+      <span class="pill" style="color:var(--gn)">● Online v1.3.1</span>
       <span class="pill">Base (eip155:8453) USDC</span>
       <span class="pill">Solana Mainnet SPL USDC</span>
+      <span class="pill">3 Modules · 9 Tools</span>
       <span class="pill">No API Keys Required</span>
     </div>
   </div>
 
   <div class="card">
     <h2 style="margin-top:0">🔌 Connect Remote MCP Client (Cursor / Claude / AgentKit)</h2>
-    <p>Remote Streamable HTTP endpoint: <code>${mcpUrl}</code></p>
+    <p><strong>Option 1 (Recommended — Zero Install):</strong> Remote Streamable HTTP endpoint: <code>${mcpUrl}</code></p>
     <pre id="cfg">${mcpSnippet}</pre>
-    <button onclick="navigator.clipboard.writeText(document.getElementById('cfg').textContent);this.textContent='Copied!'">Copy MCP Config</button>
+    <button onclick="navigator.clipboard.writeText(document.getElementById('cfg').textContent);this.textContent='Copied!'">Copy Remote MCP Config</button>
+    <p style="margin-top:14px"><strong>Option 2 (Local Stdio Bridge via npm):</strong> Optional <code>X402_CLIENT_PRIVATE_KEY</code> auto-signs Base USDC payments:</p>
+    <pre id="cfg-npx">${npxSnippet}</pre>
   </div>
 
   <div class="card">
@@ -102,6 +127,9 @@ function renderLandingHtml(config: AppConfig): string {
         <tr><td><code>quick_wallet_ping</code></td><td><code>GET /v1/wallet-guard/ping</code></td><td style="color:var(--gn)">FREE (5/day)</td><td>Wallet ETH/SOL + USDC balances &amp; whale tier (SHRIMP..WHALE)</td></tr>
         <tr><td><code>counterparty_wallet_profile</code></td><td><code>POST /v1/wallet-guard/profile</code></td><td>$${(config.prices.walletProfileMicro / 1_000_000).toFixed(3)}</td><td>GoPlus sanctions/phishing/drainer check, tx history &amp; SAFE/HIGH_RISK verdict</td></tr>
         <tr><td><code>wallet_approvals_audit</code></td><td><code>POST /v1/wallet-guard/approvals-audit</code></td><td>$${(config.prices.approvalsAuditMicro / 1_000_000).toFixed(3)}</td><td>Full risk profile + unlimited DEX allowance audit (Permit2, Aerodrome, 1inch, 0x)</td></tr>
+        <tr><td><code>quick_web_ping</code></td><td><code>GET /v1/web-guard/ping</code></td><td style="color:var(--gn)">FREE (5/day)</td><td>SSRF-safe reachability, HTTPS check, page title &amp; phishing pre-check</td></tr>
+        <tr><td><code>web_extract_markdown</code></td><td><code>POST /v1/web-guard/extract</code></td><td>$${(config.prices.webExtractMicro / 1_000_000).toFixed(3)}</td><td>Clean LLM-ready Markdown, contacts (emails/phones/socials), links &amp; metadata</td></tr>
+        <tr><td><code>domain_security_audit</code></td><td><code>POST /v1/web-guard/domain-audit</code></td><td>$${(config.prices.domainAuditMicro / 1_000_000).toFixed(3)}</td><td>DNS (SPF/DMARC/CAA), live SSL/TLS cert, HTTP security headers &amp; anti-phishing audit</td></tr>
       </tbody>
     </table>
   </div>
@@ -145,7 +173,8 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
   const facilitator = new SelfHostedFacilitator(config, rpcPool, ledger, telegram);
   const pricingPolicies = {
     ...getDefiGuardPricingPolicies(config),
-    ...getWalletGuardPricingPolicies(config)
+    ...getWalletGuardPricingPolicies(config),
+    ...getWebGuardPricingPolicies(config)
   };
 
   const app = express();
@@ -168,10 +197,10 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
     res.json({
       status: "ok",
       service: "agentguard-x402-mcp-factory",
-      version: "1.2.0",
+      version: "1.3.1",
       settlementMode: config.settlementMode,
       networks: [config.evmNetwork.caip2, config.solanaNetwork.caip2],
-      modules: ["defi-guard", "wallet-guard"],
+      modules: ["defi-guard", "wallet-guard", "web-guard"],
       timestamp: new Date().toISOString()
     });
   });
@@ -189,12 +218,13 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
     res.type("image/svg+xml").send(FAVICON_SVG);
   });
 
-  app.get(["/.well-known/x402", "/.well-known/x402.json"], (_req: Request, res: Response) => {
+  app.get(["/.well-known/x402", "/.well-known/x402.json"], (req: Request, res: Response) => {
+    const origin = resolvePublicOrigin(req, config);
     res.json({
       x402Version: 2,
-      name: "AgentGuard DeFi Pre-Trade Firewall",
+      name: "AgentGuard Security, Wallet & Web Intelligence Suite",
       description:
-        "Autonomous pre-trade token security, honeypot simulation, authority & liquidity firewall for Base and Solana AI agents.",
+        "Autonomous pre-trade token security, counterparty wallet & DEX approval audit (Base & Solana), plus SSRF-safe webpage-to-Markdown extraction and DNS/TLS/anti-phishing domain audit.",
       facilitator: facilitator.shouldUsePayAi("evm")
         ? {
             mode: "payai_free",
@@ -202,11 +232,11 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
           }
         : {
             mode: "self-hosted",
-            verifyUrl: `${config.publicUrl}/facilitator/verify`,
-            settleUrl: `${config.publicUrl}/facilitator/settle`
+            verifyUrl: `${origin}/facilitator/verify`,
+            settleUrl: `${origin}/facilitator/settle`
           },
-      openapiUrl: `${config.publicUrl}/openapi.json`,
-      mcpEndpoint: `${config.publicUrl}/mcp`,
+      openapiUrl: `${origin}/openapi.json`,
+      mcpEndpoint: `${origin}/mcp`,
       resources: [
         {
           path: "/v1/defi-guard/ping",
@@ -253,6 +283,29 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
           amountMicro: String(config.prices.approvalsAuditMicro),
           networks: [config.evmNetwork.caip2, config.solanaNetwork.caip2],
           description: pricingPolicies.wallet_approvals_audit.description
+        },
+        {
+          path: "/v1/web-guard/ping",
+          method: "GET",
+          priceUsdc: "0",
+          freeLimitPerDayIp: config.freePingDailyLimit,
+          description: "SSRF-safe quick website reachability, HTTPS, and anti-phishing pre-check."
+        },
+        {
+          path: "/v1/web-guard/extract",
+          method: "POST",
+          priceUsdc: (config.prices.webExtractMicro / 1_000_000).toFixed(4),
+          amountMicro: String(config.prices.webExtractMicro),
+          networks: [config.evmNetwork.caip2, config.solanaNetwork.caip2],
+          description: pricingPolicies.web_extract_markdown.description
+        },
+        {
+          path: "/v1/web-guard/domain-audit",
+          method: "POST",
+          priceUsdc: (config.prices.domainAuditMicro / 1_000_000).toFixed(4),
+          amountMicro: String(config.prices.domainAuditMicro),
+          networks: [config.evmNetwork.caip2, config.solanaNetwork.caip2],
+          description: pricingPolicies.domain_security_audit.description
         }
       ]
     });
@@ -264,10 +317,10 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
     res.json({
       mcpVersion: "2025-03-26",
       name: "io.github.bfedorg/agentguard-x402-mcp",
-      title: "AgentGuard DeFi & Wallet Security Suite",
-      version: "1.2.0",
+      title: "AgentGuard Security, Wallet & Web Intelligence Suite",
+      version: "1.3.1",
       description:
-        "Autonomous pre-trade token security, honeypot simulation, counterparty KYW wallet intelligence, and DEX approval firewall for Base & Solana AI agents.",
+        "Autonomous pre-trade token security, counterparty KYW wallet intelligence, DEX approval firewall (Base & Solana), plus SSRF-safe webpage-to-Markdown and DNS/TLS/anti-phishing audits.",
       remotes: [{ type: "streamable-http", url: `${origin}/mcp` }],
       openapiUrl: `${origin}/openapi.json`,
       x402ManifestUrl: `${origin}/.well-known/x402`,
@@ -277,7 +330,10 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
         { name: "batch_pool_scan", pricing: "x402", amountMicroUsdc: String(config.prices.batchScanMicro) },
         { name: "quick_wallet_ping", pricing: "free" },
         { name: "counterparty_wallet_profile", pricing: "x402", amountMicroUsdc: String(config.prices.walletProfileMicro) },
-        { name: "wallet_approvals_audit", pricing: "x402", amountMicroUsdc: String(config.prices.approvalsAuditMicro) }
+        { name: "wallet_approvals_audit", pricing: "x402", amountMicroUsdc: String(config.prices.approvalsAuditMicro) },
+        { name: "quick_web_ping", pricing: "free" },
+        { name: "web_extract_markdown", pricing: "x402", amountMicroUsdc: String(config.prices.webExtractMicro) },
+        { name: "domain_security_audit", pricing: "x402", amountMicroUsdc: String(config.prices.domainAuditMicro) }
       ]
     });
   });
@@ -286,11 +342,11 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
   app.get(["/.well-known/agent.json", "/.well-known/agent-card.json"], (req: Request, res: Response) => {
     const origin = resolvePublicOrigin(req, config);
     res.json({
-      name: "AgentGuard DeFi & Wallet Security Suite",
+      name: "AgentGuard Security, Wallet & Web Intelligence Suite",
       description:
-        "Autonomous pre-trade token security, honeypot simulation, counterparty KYW wallet intelligence, and DEX approval firewall for Base and Solana AI agents via x402 USDC.",
+        "Autonomous pre-trade token security, counterparty KYW wallet intelligence, DEX approval firewall (Base & Solana), plus SSRF-safe webpage-to-Markdown and DNS/TLS/anti-phishing audits via x402 USDC.",
       url: origin,
-      version: "1.2.0",
+      version: "1.3.1",
       documentationUrl: `${origin}/llms.txt`,
       capabilities: {
         streaming: false,
@@ -331,6 +387,21 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
           id: "wallet_approvals_audit",
           name: "Wallet Approvals Audit ($0.020 USDC)",
           description: pricingPolicies.wallet_approvals_audit.description
+        },
+        {
+          id: "quick_web_ping",
+          name: "Quick Web Link Ping",
+          description: "Free SSRF-safe website reachability, HTTPS check, and quick anti-phishing status."
+        },
+        {
+          id: "web_extract_markdown",
+          name: "Web Extract to Markdown ($0.005 USDC)",
+          description: pricingPolicies.web_extract_markdown.description
+        },
+        {
+          id: "domain_security_audit",
+          name: "Domain Security & Anti-Phishing Audit ($0.012 USDC)",
+          description: pricingPolicies.domain_security_audit.description
         }
       ]
     });
@@ -357,7 +428,7 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
     res.status(result.settled ? 200 : 402).json(result);
   });
 
-  // 4. Прямые REST x402-маршруты модулей DeFi Guard и WalletGuard
+  // 4. Прямые REST x402-маршруты модулей DeFi Guard, WalletGuard и Web & Domain Guard
   app.use(
     "/v1/defi-guard",
     createDefiGuardRestRouter({
@@ -378,12 +449,21 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
       telegram
     })
   );
+  app.use(
+    "/v1/web-guard",
+    createWebGuardRestRouter({
+      config,
+      ledger,
+      facilitator,
+      telegram
+    })
+  );
 
   // 5. Единый MCP Streamable HTTP транспорт (включая избирательный x402-перехват платных tools/call)
   const mcpX402Gate = createMcpX402Middleware({
     config,
     paidTools: pricingPolicies,
-    freeTools: new Set(["quick_token_ping", "quick_wallet_ping"]),
+    freeTools: new Set(["quick_token_ping", "quick_wallet_ping", "quick_web_ping"]),
     facilitator,
     ledger,
     telegram
@@ -393,7 +473,7 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
     try {
       const server = new McpServer({
         name: "agentguard-x402-mcp",
-        version: "1.2.0"
+        version: "1.3.1"
       });
 
       registerDefiGuardMcpTools({
@@ -405,6 +485,11 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
       registerWalletGuardMcpTools({
         server,
         rpcPool,
+        ledger,
+        getClientIp: () => extractClientIp(req)
+      });
+      registerWebGuardMcpTools({
+        server,
         ledger,
         getClientIp: () => extractClientIp(req)
       });
@@ -448,18 +533,19 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
 
   // Визитка разработчика на корневом URL: HTML для браузеров и JSON для ботов/CLI
   app.get("/", (req: Request, res: Response) => {
+    const origin = resolvePublicOrigin(req, config);
     if (req.accepts(["html", "json"]) === "html") {
-      res.type("html").send(renderLandingHtml(config));
+      res.type("html").send(renderLandingHtml(config, origin));
       return;
     }
     res.json({
-      name: "AgentGuard DeFi & Wallet Security Suite (MCP + x402)",
-      version: "1.2.0",
+      name: "AgentGuard Security, Wallet & Web Intelligence Suite (MCP + x402)",
+      version: "1.3.1",
       status: "online",
-      mcpEndpoint: `${config.publicUrl}/mcp`,
-      openapiUrl: `${config.publicUrl}/openapi.json`,
-      x402Manifest: `${config.publicUrl}/.well-known/x402`,
-      health: `${config.publicUrl}/health`,
+      mcpEndpoint: `${origin}/mcp`,
+      openapiUrl: `${origin}/openapi.json`,
+      x402Manifest: `${origin}/.well-known/x402`,
+      health: `${origin}/health`,
       supportedNetworks: ["Base (eip155:8453)", "Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp)"],
       tools: [
         { name: "quick_token_ping", price: "FREE (5/day per IP)" },
@@ -467,7 +553,10 @@ export function createFactoryApp(configOverrides?: Partial<Record<string, string
         { name: "batch_pool_scan", price: "$0.050 USDC via x402" },
         { name: "quick_wallet_ping", price: "FREE (5/day per IP)" },
         { name: "counterparty_wallet_profile", price: "$0.010 USDC via x402" },
-        { name: "wallet_approvals_audit", price: "$0.020 USDC via x402" }
+        { name: "wallet_approvals_audit", price: "$0.020 USDC via x402" },
+        { name: "quick_web_ping", price: "FREE (5/day per IP)" },
+        { name: "web_extract_markdown", price: "$0.005 USDC via x402" },
+        { name: "domain_security_audit", price: "$0.012 USDC via x402" }
       ]
     });
   });

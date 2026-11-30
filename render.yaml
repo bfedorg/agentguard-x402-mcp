@@ -22,5 +22,13 @@ services:
         value: "15000"
       - key: PRICE_BATCH_SCAN_MICRO
         value: "50000"
+      - key: PRICE_WALLET_PROFILE_MICRO
+        value: "10000"
+      - key: PRICE_APPROVALS_AUDIT_MICRO
+        value: "20000"
+      - key: PRICE_WEB_EXTRACT_MICRO
+        value: "5000"
+      - key: PRICE_DOMAIN_AUDIT_MICRO
+        value: "12000"
       - key: FREE_PING_DAILY_LIMIT
         value: "5"

@@ -1,19 +1,37 @@
 {
   "name": "agentguard-x402-mcp",
-  "version": "1.2.0",
-  "description": "AgentGuard DeFi Pre-Trade Firewall & Modular x402 MCP Factory for Base and Solana AI agents",
+  "version": "1.3.1",
+  "description": "AgentGuard DeFi, Wallet & Web Security Suite (Base/Solana Pre-Trade Firewall + SSRF-Safe Markdown & Domain Audit) via MCP + x402",
   "type": "module",
   "main": "dist/server.js",
   "bin": {
-    "agentguard-mcp": "dist/cli/npx-bridge.js"
+    "agentguard-x402-mcp": "dist/cli/npx-bridge.cjs",
+    "agentguard-mcp": "dist/cli/npx-bridge.cjs"
   },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bfedorg/agentguard-x402-mcp.git"
+  },
+  "homepage": "https://agentguard-x402-mcp.onrender.com",
+  "bugs": {
+    "url": "https://github.com/bfedorg/agentguard-x402-mcp/issues"
+  },
+  "author": "bfedorg",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node src/cli/bundle-bridge.mjs",
+    "prepack": "npm run build",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "factory:status": "tsx src/cli/status.ts",
     "factory:push-github": "tsx src/cli/push-github.ts",
     "factory:submit-prs": "tsx src/cli/submit-directories.ts",
+    "factory:publish-npm": "tsx src/cli/publish-npm.ts",
+    "factory:register-routes": "tsx src/cli/register-marketplaces.ts",
     "test": "tsx tests/e2e.test.ts"
   },
   "keywords": [
@@ -26,7 +44,11 @@
     "security",
     "honeypot",
     "usdc",
-    "ai-agents"
+    "ai-agents",
+    "web-scraping",
+    "markdown",
+    "domain-audit",
+    "anti-phishing"
   ],
   "license": "MIT",
   "engines": {

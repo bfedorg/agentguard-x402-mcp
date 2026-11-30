@@ -64,6 +64,8 @@ const envSchema = z.object({
   PRICE_BATCH_SCAN_MICRO: z.coerce.number().int().positive().default(50000),
   PRICE_WALLET_PROFILE_MICRO: z.coerce.number().int().positive().default(10000),
   PRICE_APPROVALS_AUDIT_MICRO: z.coerce.number().int().positive().default(20000),
+  PRICE_WEB_EXTRACT_MICRO: z.coerce.number().int().positive().default(5000),
+  PRICE_DOMAIN_AUDIT_MICRO: z.coerce.number().int().positive().default(12000),
   FREE_PING_DAILY_LIMIT: z.coerce.number().int().positive().default(5),
   MIN_GAS_ALERT_ETH: z.coerce.number().nonnegative().default(0.0002),
   MIN_GAS_ALERT_SOL: z.coerce.number().nonnegative().default(0.005),
@@ -91,6 +93,8 @@ export interface AppConfig {
     batchScanMicro: number;
     walletProfileMicro: number;
     approvalsAuditMicro: number;
+    webExtractMicro: number;
+    domainAuditMicro: number;
   };
   freePingDailyLimit: number;
   gasAlertThresholds: {
@@ -154,7 +158,9 @@ export function loadConfig(overrides?: Partial<Record<string, string>>): AppConf
       deepAuditMicro: parsed.PRICE_DEEP_AUDIT_MICRO,
       batchScanMicro: parsed.PRICE_BATCH_SCAN_MICRO,
       walletProfileMicro: parsed.PRICE_WALLET_PROFILE_MICRO,
-      approvalsAuditMicro: parsed.PRICE_APPROVALS_AUDIT_MICRO
+      approvalsAuditMicro: parsed.PRICE_APPROVALS_AUDIT_MICRO,
+      webExtractMicro: parsed.PRICE_WEB_EXTRACT_MICRO,
+      domainAuditMicro: parsed.PRICE_DOMAIN_AUDIT_MICRO
     },
     freePingDailyLimit: parsed.FREE_PING_DAILY_LIMIT,
     gasAlertThresholds: {

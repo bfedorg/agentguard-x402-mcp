@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     `/repos/${owner}/${repoName}/git/commits`,
     "POST",
     {
-      message: "Deploy AgentGuard x402 MCP Factory (Base + Solana + PayAI free mode)",
+      message: "Release v1.3.1: Zero-dependency instant npx CLI bundle + Web & Domain Guard",
       tree: treeRes.sha,
       parents: [parentSha]
     }
@@ -178,7 +178,7 @@ async function main(): Promise<void> {
   try {
     await ghRequest(token, `/repos/${owner}/${repoName}`, "PATCH", {
       homepage: "https://agentguard-x402-mcp.onrender.com",
-      description: "AgentGuard DeFi & Wallet Security Suite — MCP + x402 (USDC on Base & Solana)"
+      description: "AgentGuard DeFi, Wallet & Web Security Suite — MCP + x402 (Base, Solana, Markdown & Domain Audit)"
     });
     await ghRequest(token, `/repos/${owner}/${repoName}/topics`, "PUT", {
       names: [
@@ -191,7 +191,7 @@ async function main(): Promise<void> {
         "solana",
         "usdc",
         "ai-agents",
-        "web3-security"
+        "web-security"
       ]
     });
     console.log("🏷️ Проставлены homepage, описание и 10 SEO-тем репозитория.");

@@ -6,7 +6,7 @@ startCommand:
     properties:
       AGENTGUARD_URL:
         type: string
-        default: "https://agentguard.example.xyz"
+        default: "https://agentguard-x402-mcp.onrender.com"
         description: "Public URL of the hosted AgentGuard x402 MCP server"
       X402_CLIENT_PRIVATE_KEY:
         type: string

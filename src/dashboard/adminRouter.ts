@@ -5,6 +5,9 @@ import type { FactoryLedger } from "../core/storage/ledger.js";
 import type { SelfHostedFacilitator } from "../core/x402/facilitator.js";
 import { runTokenScan } from "../modules/defi-guard/mcpModule.js";
 import type { SupportedChain } from "../modules/defi-guard/types.js";
+import { runDomainSecurityAudit } from "../modules/web-guard/domainAuditor.js";
+import { runWebExtract } from "../modules/web-guard/mcpModule.js";
+import { SsrfBlockedError } from "../modules/web-guard/ssrf.js";
 
 function escapeHtml(text: string): string {
   return text
@@ -69,7 +72,9 @@ export function createAdminRouter(params: {
         deepAudit: config.prices.deepAuditMicro / 1_000_000,
         batchScan: config.prices.batchScanMicro / 1_000_000,
         walletProfile: config.prices.walletProfileMicro / 1_000_000,
-        approvalsAudit: config.prices.approvalsAuditMicro / 1_000_000
+        approvalsAudit: config.prices.approvalsAuditMicro / 1_000_000,
+        webExtract: config.prices.webExtractMicro / 1_000_000,
+        domainAudit: config.prices.domainAuditMicro / 1_000_000
       },
       ledger: ledger.getSnapshot(),
       gasStatus,
@@ -99,6 +104,33 @@ export function createAdminRouter(params: {
       res.json({ ok: true, report });
     } catch (err) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  // Бесплатный тестер Модуля №3 (извлечение Markdown и аудит домена/DNS/TLS) для владельца
+  router.post("/api/test-web", async (req: Request, res: Response) => {
+    const body = req.body as { mode?: string; url?: string };
+    const mode = body.mode === "extract" ? "extract" : "domain-audit";
+    const url = String(body.url ?? "").trim();
+
+    if (!url) {
+      res.status(400).json({ ok: false, error: "Укажите публичный URL или домен (например https://example.com)." });
+      return;
+    }
+
+    try {
+      const report =
+        mode === "extract"
+          ? await runWebExtract({ url, maxChars: 8000, includeLinks: true })
+          : await runDomainSecurityAudit(url);
+      res.json({ ok: true, mode, report });
+    } catch (err) {
+      const status = err instanceof SsrfBlockedError ? 403 : 400;
+      res.status(status).json({
+        ok: false,
+        code: err instanceof SsrfBlockedError ? err.code : undefined,
+        error: err instanceof Error ? err.message : String(err)
+      });
     }
   });
 
@@ -227,6 +259,24 @@ export function createAdminRouter(params: {
     <pre id="scanResult" style="display:none;margin-top:12px"></pre>
   </div>
 
+  <div class="card" style="margin-bottom:20px">
+    <h3 style="margin:0 0 6px 0">🌐 Тестер Модуля №3: Web &amp; Domain Guard (Markdown + DNS/TLS/Антифишинг)</h3>
+    <div class="sub">Проверяет любую публичную ссылку или домен со строгой защитой от SSRF без списания USDC.</div>
+    <div class="form-row">
+      <select id="webMode">
+        <option value="domain-audit">Аудит домена (DNS / SSL / Заголовки / Антифишинг)</option>
+        <option value="extract">Извлечь страницу в Markdown + контакты</option>
+      </select>
+      <input id="webUrl" placeholder="URL или домен (например https://example.com или https://uniswap.org)" />
+      <button onclick="runTestWeb()">Проверить сайт</button>
+    </div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="fillWebExample('https://example.com')" style="background:#1e293b;color:#cbd5e1;border-color:#334155;font-size:12px;padding:5px 10px">Пример: example.com</button>
+      <button onclick="fillWebExample('https://uniswap.org')" style="background:#1e293b;color:#cbd5e1;border-color:#334155;font-size:12px;padding:5px 10px">Пример: uniswap.org</button>
+    </div>
+    <pre id="webResult" style="display:none;margin-top:12px"></pre>
+  </div>
+
   <div class="two-col">
     <div class="card">
       <h3 style="margin-top:0">📡 Здоровье пула RPC-узлов</h3>
@@ -239,9 +289,10 @@ export function createAdminRouter(params: {
       <h3 style="margin-top:0">💳 Кошельки приёма выручки (Cold)</h3>
       <div class="sub"><b>Base (EVM):</b> ${escapeHtml(config.merchantEvmAddress)}</div>
       <div class="sub" style="margin-top:8px"><b>Solana:</b> ${escapeHtml(config.merchantSolanaAddress)}</div>
-      <h3 style="margin-top:18px;margin-bottom:8px">⚡ Тарифы x402 (6 инструментов)</h3>
+      <h3 style="margin-top:18px;margin-bottom:8px">⚡ Тарифы x402 (9 инструментов)</h3>
       <div class="sub">• <b>Модуль №1 (DeFi Guard):</b> <code>quick_token_ping</code> (0 ₽) · <code>deep_pretrade_audit</code> ($${(config.prices.deepAuditMicro / 1_000_000).toFixed(3)}) · <code>batch_pool_scan</code> ($${(config.prices.batchScanMicro / 1_000_000).toFixed(3)})</div>
       <div class="sub" style="margin-top:6px">• <b>Модуль №2 (WalletGuard):</b> <code>quick_wallet_ping</code> (0 ₽) · <code>counterparty_wallet_profile</code> ($${(config.prices.walletProfileMicro / 1_000_000).toFixed(3)}) · <code>wallet_approvals_audit</code> ($${(config.prices.approvalsAuditMicro / 1_000_000).toFixed(3)})</div>
+      <div class="sub" style="margin-top:6px">• <b>Модуль №3 (Web &amp; Domain Guard):</b> <code>quick_web_ping</code> (0 ₽) · <code>web_extract_markdown</code> ($${(config.prices.webExtractMicro / 1_000_000).toFixed(3)}) · <code>domain_security_audit</code> ($${(config.prices.domainAuditMicro / 1_000_000).toFixed(3)})</div>
     </div>
   </div>
 
@@ -257,9 +308,43 @@ export function createAdminRouter(params: {
 <script>
   const ADMIN_TOKEN = ${JSON.stringify(token)};
 
+  // Экранируем HTML-символы перед вставкой данных из сети или журнала в DOM
+  function escHtml(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function fillExample(chain, addr) {
     document.getElementById('scanChain').value = chain;
     document.getElementById('scanAddr').value = addr;
+  }
+
+  function fillWebExample(url) {
+    document.getElementById('webUrl').value = url;
+  }
+
+  async function runTestWeb() {
+    const out = document.getElementById('webResult');
+    out.style.display = 'block';
+    out.textContent = 'Выполняю безопасную проверку сайта (DNS / TLS / Markdown)...';
+    try {
+      const res = await fetch('/admin/api/test-web?token=' + encodeURIComponent(ADMIN_TOKEN), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: document.getElementById('webMode').value,
+          url: document.getElementById('webUrl').value
+        })
+      });
+      const json = await res.json();
+      out.textContent = JSON.stringify(json, null, 2);
+    } catch (e) {
+      out.textContent = 'Ошибка запроса: ' + String(e);
+    }
   }
 
   async function runTestScan() {
@@ -310,9 +395,9 @@ export function createAdminRouter(params: {
 
       const rpcBody = document.getElementById('rpcTable');
       rpcBody.innerHTML = data.rpcHealth.map(n =>
-        '<tr><td>' + n.chain.toUpperCase() + '</td><td>' + n.url + '</td><td class="' +
-        (n.healthy ? 'ok' : 'err') + '">' + (n.healthy ? 'OK (блок ' + n.blockOrSlot + ')' : 'СБОЙ') +
-        '</td><td>' + n.latencyMs + ' мс</td></tr>'
+        '<tr><td>' + escHtml(String(n.chain || '').toUpperCase()) + '</td><td>' + escHtml(n.url) + '</td><td class="' +
+        (n.healthy ? 'ok' : 'err') + '">' + (n.healthy ? 'OK (блок ' + escHtml(n.blockOrSlot) + ')' : 'СБОЙ') +
+        '</td><td>' + escHtml(n.latencyMs) + ' мс</td></tr>'
       ).join('');
 
       const evBody = document.getElementById('eventsTable');
@@ -323,8 +408,8 @@ export function createAdminRouter(params: {
             const amt = ev.amountMicro ? ('$' + (ev.amountMicro / 1_000_000).toFixed(4) + ' USDC') : 'Бесплатно';
             const detail = [ev.chainTarget, ev.tokenAddress, ev.payer, ev.verdict, ev.note].filter(Boolean).join(' · ');
             const cls = ev.type === 'paid_call' ? 'ok' : (ev.type.includes('error') || ev.type.includes('replay') ? 'err' : '');
-            return '<tr><td>' + ev.timestamp.replace('T',' ').slice(0,19) + '</td><td class="' + cls + '">' + ev.type +
-              '</td><td><code>' + ev.tool + '</code></td><td>' + amt + '</td><td>' + detail + '</td></tr>';
+            return '<tr><td>' + escHtml(String(ev.timestamp || '').replace('T',' ').slice(0,19)) + '</td><td class="' + cls + '">' + escHtml(ev.type) +
+              '</td><td><code>' + escHtml(ev.tool) + '</code></td><td>' + escHtml(amt) + '</td><td>' + escHtml(detail) + '</td></tr>';
           }).join('');
     } catch (e) {
       console.error(e);
